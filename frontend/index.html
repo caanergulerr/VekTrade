@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>VekTrade | Finans ve Ekonomi Platformu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=vektrade2">
+</head>
+<body>
+<div class="layout">
+  <!-- Üst Sabit Çubuk -->
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="brand-group">
+        <div class="logo">
+          <span class="logo-icon">◈</span>
+          <span class="logo-text">VEKTRADE</span>
+        </div>
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="globalSearch" placeholder="Varlık veya sembol ara... (Ctrl+K)" autocomplete="off">
+          <kbd>Ctrl K</kbd>
+        </div>
+      </div>
+
+      <nav class="main-tabs" id="tabNav">
+        <button class="tab-btn on" data-v="over">Genel Bakış</button>
+        <button class="tab-btn" data-v="crypto">Kripto</button>
+        <button class="tab-btn" data-v="forex">Döviz</button>
+        <button class="tab-btn" data-v="metals">Madenler</button>
+        <button class="tab-btn" data-v="equities">Borsa</button>
+        <button class="tab-btn" data-v="commodities">Emtia</button>
+        <button class="tab-btn" data-v="eco">Ekonomi</button>
+        <button class="tab-btn" data-v="pf">Portföy</button>
+      </nav>
+
+      <div class="user-controls">
+        <select id="langSelect" class="control-select">
+          <option value="tr" selected>TR</option>
+          <option value="en">EN</option>
+        </select>
+        <button id="themeToggle" class="icon-btn" title="Temayı Değiştir">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Kayan Fiyat Şeridi (Ticker) -->
+  <div class="ticker-bar">
+    <div class="ticker-track" id="tickerTrack">
+      <span class="ticker-loading">Piyasa verileri yükleniyor...</span>
+    </div>
+  </div>
+
+  <!-- Ana İçerik Alanı (1280px Ortalanmış) -->
+  <main class="main-container" id="mainView">
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <p>Canlı piyasa verileri alınıyor...</p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-container">
+      <span>VEKTRADE Finansal Terminal © 2026</span>
+      <span class="footer-note">Veri akışları: Binance Public, Twelve Data, EIA API v2. Altın ürünleri formülle hesaplanmıştır.</span>
+    </div>
+  </footer>
+</div>
+
+<script src="app.js?v=vektrade2"></script>
+</body>
+</html>

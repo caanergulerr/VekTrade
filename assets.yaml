@@ -1,0 +1,58 @@
+crypto_variants:
+  - symbol: BTC
+    name: Bitcoin
+  - symbol: ETH
+    name: Ethereum
+  - symbol: BCH
+    name: Bitcoin Cash
+  - symbol: BSV
+    name: Bitcoin SV
+  - symbol: wBTC
+    name: Wrapped Bitcoin
+  - symbol: PAXG
+    name: PAX Gold (yaklaşık altın vekili)
+  - symbol: SOL
+    name: Solana
+  - symbol: BNB
+    name: Binance Coin
+  - symbol: XRP
+    name: Ripple
+forex:
+  - symbol: USDTRY
+    name: USD / TRY
+  - symbol: EURTRY
+    name: EUR / TRY
+  - symbol: GBPTRY
+    name: GBP / TRY
+  - symbol: CHFTRY
+    name: CHF / TRY
+  - symbol: JPYTRY
+    name: JPY / TRY
+  - symbol: CNYTRY
+    name: CNY / TRY
+  - symbol: SARTRY
+    name: SAR / TRY
+  - symbol: AEDTRY
+    name: AED / TRY
+  - symbol: AUDTRY
+    name: AUD / TRY
+  - symbol: CADTRY
+    name: CAD / TRY
+  - symbol: RUBTRY
+    name: RUB / TRY
+metals:
+  - symbol: XAU
+    name: Altın (Ons)
+  - symbol: XAG
+    name: Gümüş (Ons)
+  - symbol: XPT
+    name: Platinyum (Ons)
+  - symbol: XPD
+    name: Paladyum (Ons)
+  - symbol: PAXG
+    name: PAX Gold – yaklaşık altın vekili
+etf_symbols:
+  - symbol: IBIT
+    name: iShares Bitcoin Trust (NASDAQ)
+  - symbol: BITO
+    name: ProShares Bitcoin Strategy ETF (NYSE Arca)
