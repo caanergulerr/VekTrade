@@ -12,12 +12,13 @@ export default function Leaderboard({ strategies, report, symbol }: { strategies
   return (
     <Card title="Model Karşılaştırması · Canlı PnL ve Tahmin Başarımı" right={<span className="text-[11px] text-zinc-500">her model kendi sanal cüzdanıyla işlem yapar</span>}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] text-sm">
+        <table className="w-full min-w-[980px] text-sm">
           <thead className="text-[11px] uppercase tracking-wide text-zinc-500">
             <tr className="border-b border-zinc-800">
               <th className="px-3 py-2 text-left font-medium">Model</th>
               <th className={th}>Özsermaye</th>
               <th className={th}>Getiri</th>
+              <th className={th} title="Toplam PnL = gerçekleşen + açık pozisyon">PnL</th>
               <th className={th}>Sharpe</th>
               <th className={th}>Max DD</th>
               <th className={th}>Kazanma</th>
@@ -43,6 +44,18 @@ export default function Leaderboard({ strategies, report, symbol }: { strategies
                   </td>
                   <td className="px-3 py-2 text-right">{fmtUsd(a?.total_equity_usdt)}</td>
                   <td className={`px-3 py-2 text-right ${pnlClass(a?.return_pct)}`}>{fmtPct(a?.return_pct)}</td>
+                  <td className="px-3 py-2 text-right">
+                    {a ? (
+                      <>
+                        <div className={pnlClass(a.realized_pnl + a.unrealized_pnl)}>{fmtUsd(a.realized_pnl + a.unrealized_pnl, true)}</div>
+                        <div className="text-[10px] text-zinc-500">
+                          gerç. {fmtUsd(a.realized_pnl, true)} · açık {fmtUsd(a.unrealized_pnl, true)}
+                        </div>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-right">{num(a?.performance.sharpe_ratio)}</td>
                   <td className="px-3 py-2 text-right text-rose-300">{fmtPct(a?.performance.max_drawdown_pct, 2, false)}</td>
                   <td className="px-3 py-2 text-right">{a?.performance.closed_trades ? fmtPct(a.performance.win_rate_pct, 0, false) : "—"}</td>
@@ -57,7 +70,7 @@ export default function Leaderboard({ strategies, report, symbol }: { strategies
             {naive && (
               <tr className="text-zinc-500">
                 <td className="px-3 py-2 font-sans italic">Naive baseline (fiyat değişmez)</td>
-                <td colSpan={8} />
+                <td colSpan={9} />
                 <td className="px-3 py-2 text-right">{num(naive.rmse, 4)}</td>
                 <td className="px-3 py-2 text-right">{num(naive.r2, 4)}</td>
               </tr>

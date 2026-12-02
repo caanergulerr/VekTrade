@@ -74,7 +74,7 @@ export default function TradesTable({
                 <td className="px-3 py-1.5 text-right">{fmtPrice(t.price)}</td>
                 <td className="px-3 py-1.5 text-right">{fmtQty(t.quantity)}</td>
                 <td className={`px-3 py-1.5 text-right ${t.side === "SELL" ? pnlClass(t.realized_pnl) : "text-zinc-600"}`}>
-                  {t.side === "SELL" ? fmtUsd(t.realized_pnl, true) : "—"}
+                  {t.side === "SELL" ? fmtUsd(t.realized_pnl, true) : <span title="PnL pozisyon kapanınca (satışta) gerçekleşir; açık PnL Portföy panelinde">açılış</span>}
                 </td>
                 <td className="px-3 py-1.5 font-sans text-zinc-400">{REASON[t.reason] ?? (t.reason.startsWith("signal:") ? "Model sinyali" : t.reason)}</td>
               </tr>

@@ -53,6 +53,7 @@ export default function Dashboard() {
   const [report, setReport] = useState<OfflineReport[] | null>(null);
   const [overlays, setOverlays] = useState<string[]>(["gcn_bilstm"]);
   const [tradeAccount, setTradeAccount] = useState(ALL_BOTS);
+  const [portfolioAccount, setPortfolioAccount] = useState("demo");
   const [trades, setTrades] = useState<Trade[]>([]);
   const [chartTrades, setChartTrades] = useState<Trade[]>([]);
   const [equity, setEquity] = useState<EquitySeries[]>([]);
@@ -185,6 +186,11 @@ export default function Dashboard() {
   const symbolCandles = candles[symbol] ?? [];
   const lastPrice = symbolCandles[symbolCandles.length - 1]?.close;
   const demo = accounts.find((a) => a.id === "demo");
+  const livePrices = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const [s, list] of Object.entries(candles)) if (list.length) out[s] = list[list.length - 1].close;
+    return out;
+  }, [candles]);
   const toggleOverlay = (name: string) => setOverlays((o) => (o.includes(name) ? o.filter((x) => x !== name) : [...o, name]));
   const afterOrder = () => {
     refreshAccounts();
@@ -273,7 +279,7 @@ export default function Dashboard() {
               commissionPct={config?.commission_pct}
               slippagePct={config?.slippage_pct}
             />
-            <PortfolioPanel account={demo} onChange={afterOrder} />
+            <PortfolioPanel accounts={accounts} accountId={portfolioAccount} onSelect={setPortfolioAccount} prices={livePrices} onChange={afterOrder} />
           </div>
         </div>
 
