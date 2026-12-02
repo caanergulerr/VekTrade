@@ -9,12 +9,19 @@ export default function TradesTable({
   accounts,
   accountId,
   onAccount,
+  prices,
 }: {
   trades: Trade[];
   accounts: Account[];
   accountId: string;
   onAccount: (id: string) => void;
+  prices: Record<string, number>;
 }) {
+  // Bir alış, aynı hesap+sembolde kendisinden sonra satış yoksa hâlâ açıktır
+  const isClosed = (b: Trade) =>
+    trades.some(
+      (s) => s.side === "SELL" && s.account_id === b.account_id && s.symbol === b.symbol && Date.parse(s.timestamp) > Date.parse(b.timestamp),
+    );
   const allBots = accountId === ALL_BOTS;
   const cols = allBots ? 7 : 6;
   return (
@@ -73,9 +80,7 @@ export default function TradesTable({
                 </td>
                 <td className="px-3 py-1.5 text-right">{fmtPrice(t.price)}</td>
                 <td className="px-3 py-1.5 text-right">{fmtQty(t.quantity)}</td>
-                <td className={`px-3 py-1.5 text-right ${t.side === "SELL" ? pnlClass(t.realized_pnl) : "text-zinc-600"}`}>
-                  {t.side === "SELL" ? fmtUsd(t.realized_pnl, true) : <span title="PnL pozisyon kapanınca (satışta) gerçekleşir; açık PnL Portföy panelinde">açılış</span>}
-                </td>
+                <PnlCell t={t} closed={t.side === "BUY" && isClosed(t)} price={prices[t.symbol]} />
                 <td className="px-3 py-1.5 font-sans text-zinc-400">{REASON[t.reason] ?? (t.reason.startsWith("signal:") ? "Model sinyali" : t.reason)}</td>
               </tr>
             ))}
@@ -83,5 +88,27 @@ export default function TradesTable({
         </table>
       </div>
     </Card>
+  );
+}
+
+function PnlCell({ t, closed, price }: { t: Trade; closed: boolean; price?: number }) {
+  if (t.side === "SELL")
+    return (
+      <td className={`px-3 py-1.5 text-right ${pnlClass(t.realized_pnl)}`} title="Gerçekleşen PnL (komisyonlar dahil)">
+        {fmtUsd(t.realized_pnl, true)}
+      </td>
+    );
+  if (closed)
+    return (
+      <td className="px-3 py-1.5 text-right font-sans text-zinc-500" title="Pozisyon kapandı; gerçekleşen PnL satış satırında">
+        kapandı
+      </td>
+    );
+  if (price == null) return <td className="px-3 py-1.5 text-right text-zinc-600">—</td>;
+  const pnl = (price - t.price) * t.quantity - t.fee;
+  return (
+    <td className={`px-3 py-1.5 text-right ${pnlClass(pnl)}`} title="Açık pozisyon: güncel fiyata göre anlık PnL (alış komisyonu dahil)">
+      {fmtUsd(pnl, true)} <span className="font-sans text-[10px] text-zinc-500">açık</span>
+    </td>
   );
 }

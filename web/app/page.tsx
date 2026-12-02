@@ -34,7 +34,7 @@ const MAX_CANDLES = 600;
 
 /** Tek hesabın ya da tüm bot hesaplarının işlemlerini (yeniden eskiye) getirir. */
 async function loadTrades(id: string): Promise<Trade[]> {
-  if (id !== ALL_BOTS) return api.trades(id, 200);
+  if (id !== ALL_BOTS) return (await api.trades(id, 200)).map((t) => ({ ...t, account_id: id }));
   const bots = (await api.accounts()).filter((a) => a.kind === "bot");
   const lists = await Promise.all(bots.map((b) => api.trades(b.id, 100).then((l) => l.map((t) => ({ ...t, account_id: b.id })))));
   return lists.flat().sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
@@ -300,7 +300,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <TradesTable trades={trades} accounts={accounts} accountId={tradeAccount} onAccount={setTradeAccount} />
+        <TradesTable trades={trades} accounts={accounts} accountId={tradeAccount} onAccount={setTradeAccount} prices={livePrices} />
 
         <footer className="pb-6 pt-2 text-center text-[11px] text-zinc-600">
           VekTrade · Fırat Üniversitesi Yazılım Mühendisliği · Yatırım tavsiyesi değildir; tüm işlemler sanal bakiye ile yapılır.
