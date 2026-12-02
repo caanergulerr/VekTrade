@@ -1,28 +1,92 @@
-version: '3.8'
+# Dağıtık mod: TimescaleDB + Redis Streams + ayrı ingestion / sentiment / api / web servisleri.
+# Kullanım:  cp .env.example .env  &&  docker compose up --build
+# Sadece altyapı (yerel geliştirme için):  docker compose up postgres redis
+
+x-backend: &backend
+  build: .
+  image: vektrade-backend
+  restart: unless-stopped
+  env_file: .env
+  environment: &backend-env
+    VEK_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-vek_user}:${POSTGRES_PASSWORD:-vek_password}@postgres:5432/${POSTGRES_DB:-vektrade}
+    VEK_REDIS_URL: redis://redis:6379/0
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: timescale/timescaledb:2.17.2-pg16
     container_name: vektrade-postgres
-    restart: always
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: vek_user
-      POSTGRES_PASSWORD: vek_password
-      POSTGRES_DB: vektrade
+      POSTGRES_USER: ${POSTGRES_USER:-vek_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vek_password}
+      POSTGRES_DB: ${POSTGRES_DB:-vektrade}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vek_user} -d ${POSTGRES_DB:-vektrade}"]
+      interval: 5s
+      retries: 20
 
   redis:
     image: redis:7-alpine
     container_name: vektrade-redis
-    restart: always
+    restart: unless-stopped
     ports:
       - "6379:6379"
     volumes:
       - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  # Binance WS + RSS haberleri -> Redis Streams
+  ingestion:
+    <<: *backend
+    container_name: vektrade-ingestion
+    command: ["python", "-m", "services.ingestion"]
+
+  # news.raw -> RoBERTa -> news.scored
+  sentiment:
+    <<: *backend
+    container_name: vektrade-sentiment
+    command: ["python", "-m", "services.sentiment"]
+    volumes:
+      - hfcache:/app/.hf_cache
+
+  # Orkestratör + tahmin motoru + paper trading + REST/WS API
+  api:
+    <<: *backend
+    container_name: vektrade-api
+    environment:
+      <<: *backend-env
+      VEK_RUN_INGESTION: "false"
+      VEK_RUN_NEWS: "false"
+      VEK_RUN_SENTIMENT: "false"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./checkpoints:/app/checkpoints
+      - ./reports:/app/reports
+
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+    container_name: vektrade-web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
 
 volumes:
   pgdata:
   redisdata:
+  hfcache:
