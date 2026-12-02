@@ -76,3 +76,9 @@ logs/
 # OS generated
 .DS_Store
 Thumbs.db
+
+
+# VekTrade çalışma çıktıları
+reports/
+*.tsbuildinfo
+.hf_cache/
