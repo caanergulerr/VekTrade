@@ -22,7 +22,7 @@ import {
   type StrategyOverview,
   type Trade,
 } from "@/lib/api";
-import { baseAsset, colorFor, fmtPct, fmtPrice } from "@/lib/format";
+import { ALL_BOTS, baseAsset, colorFor, fmtPct, fmtPrice } from "@/lib/format";
 import { useLiveFeed, type LiveMessage } from "@/lib/useLiveFeed";
 
 // lightweight-charts tarayıcı API'lerine ihtiyaç duyar -> SSR kapalı
@@ -31,6 +31,14 @@ const EquityChart = dynamic(() => import("@/components/EquityChart"), { ssr: fal
 
 const INTERVAL_MS: Record<string, number> = { "1m": 6e4, "3m": 18e4, "5m": 3e5, "15m": 9e5, "30m": 18e5, "1h": 36e5, "4h": 144e5, "1d": 864e5 };
 const MAX_CANDLES = 600;
+
+/** Tek hesabın ya da tüm bot hesaplarının işlemlerini (yeniden eskiye) getirir. */
+async function loadTrades(id: string): Promise<Trade[]> {
+  if (id !== ALL_BOTS) return api.trades(id, 200);
+  const bots = (await api.accounts()).filter((a) => a.kind === "bot");
+  const lists = await Promise.all(bots.map((b) => api.trades(b.id, 100).then((l) => l.map((t) => ({ ...t, account_id: b.id })))));
+  return lists.flat().sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+}
 
 export default function Dashboard() {
   const [config, setConfig] = useState<Config | null>(null);
@@ -44,7 +52,7 @@ export default function Dashboard() {
   const [newsCount, setNewsCount] = useState(0);
   const [report, setReport] = useState<OfflineReport[] | null>(null);
   const [overlays, setOverlays] = useState<string[]>(["gcn_bilstm"]);
-  const [tradeAccount, setTradeAccount] = useState("demo");
+  const [tradeAccount, setTradeAccount] = useState(ALL_BOTS);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [chartTrades, setChartTrades] = useState<Trade[]>([]);
   const [equity, setEquity] = useState<EquitySeries[]>([]);
@@ -110,7 +118,7 @@ export default function Dashboard() {
   }, [symbol]);
 
   useEffect(() => {
-    api.trades(tradeAccount, 200).then(setTrades).catch(() => setTrades([]));
+    loadTrades(tradeAccount).then(setTrades).catch(() => setTrades([]));
   }, [tradeAccount]);
 
   useEffect(() => {
@@ -162,7 +170,9 @@ export default function Dashboard() {
         break;
       case "trade": {
         const t = msg.data as Trade;
-        if (t.account_id === tradeAccountRef.current) setTrades((prev) => [t, ...prev].slice(0, 300));
+        const sel = tradeAccountRef.current;
+        if (t.account_id === sel || (sel === ALL_BOTS && t.account_id?.startsWith("bot-")))
+          setTrades((prev) => [t, ...prev].slice(0, 300));
         if (t.account_id && (t.account_id === "demo" || overlaysRef.current.some((o) => `bot-${o}` === t.account_id)))
           setChartTrades((prev) => [...prev, t]);
         break;
@@ -178,7 +188,7 @@ export default function Dashboard() {
   const toggleOverlay = (name: string) => setOverlays((o) => (o.includes(name) ? o.filter((x) => x !== name) : [...o, name]));
   const afterOrder = () => {
     refreshAccounts();
-    api.trades(tradeAccount, 200).then(setTrades).catch(() => {});
+    loadTrades(tradeAccount).then(setTrades).catch(() => {});
     api.trades("demo", 300).then((l) => setChartTrades((prev) => [...prev.filter((t) => t.account_id !== "demo"), ...l.map((t) => ({ ...t, account_id: "demo" }))]));
   };
 
