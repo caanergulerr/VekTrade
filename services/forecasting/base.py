@@ -69,6 +69,13 @@ class BaseForecastingStrategy(ABC):
             out[t] = self.predict(win, float(sent.iloc[t]))["predicted_price"]
         return out
 
+    def uncertainty(self, recent_window: pd.DataFrame) -> float:
+        """Bir adımlık log-getiri belirsizliği σ (olasılık ve %80 bant için).
+        Varsayılan: penceredeki gerçekleşmiş log getirilerin standart sapması."""
+        from services.forecasting.probabilistic import log_return_std
+
+        return log_return_std(recent_window["close"].to_numpy(dtype=np.float64))
+
     def save(self, path: str | Path) -> None:  # pragma: no cover - eğitimsiz stratejiler için no-op
         pass
 

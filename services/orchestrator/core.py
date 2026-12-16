@@ -26,10 +26,12 @@ from services.db.models import PredictionRow
 from services.db.session import Database
 from services.features.indicators import candles_to_frame
 from services.forecasting.base import BaseForecastingStrategy
+from services.forecasting.probabilistic import band, code_digest, digest, file_digest, prob_up, up_rate
 from services.forecasting.registry import checkpoint_path, create_strategy
 from services.ingestion.binance import BinanceKlineStream, fetch_history
 from services.ingestion.news import NewsCollector
 from services.ingestion.simulated import SimulatedKlineStream, generate_history
+from services.journal.ledger import ForecastJournal
 from services.orchestrator.live_accuracy import LiveAccuracy
 from services.orchestrator.market_state import MarketState
 from services.paper_trading.engine import EPS
@@ -57,6 +59,9 @@ class TradingCore:
         self.risk = RiskManager(settings.position_fraction, settings.stop_loss_pct, settings.take_profit_pct,
                                 settings.max_drawdown_pct)
         self.accuracy = LiveAccuracy()
+        self.journal = ForecastJournal(db, settings.journal_on_time_fraction) if settings.journal_enabled else None
+        self.code_hash = code_digest()
+        self.model_hashes: dict[tuple[str, str], str] = {}
         self.strategies: dict[str, dict[str, BaseForecastingStrategy]] = {}
         self.status: dict[str, dict[str, str]] = {}
         self.latest_predictions: dict[str, dict[str, dict[str, Any]]] = {}
@@ -75,6 +80,9 @@ class TradingCore:
         await self._backfill()
         await self._load_news()
         self._init_strategies()
+        if self.journal is not None:
+            res = await self.journal.settle_from_db(self.s.interval)
+            log.info("Tahmin günlüğü başlangıç sonuçlandırması: %s", res)
         # Önce abonelikler (mesaj kaçırmamak için), sonra üreticiler
         kline_sub = self.bus.subscribe(TOPIC_KLINE)
         news_sub = self.bus.subscribe(TOPIC_NEWS_SCORED)
@@ -150,6 +158,7 @@ class TradingCore:
                     log.warning("Strateji oluşturulamadı %s/%s: %s", name, sym, exc)
                     continue
                 self.strategies[name][sym] = strat
+                self._refresh_model_hash(name, sym)
                 self.status[name][sym] = "ready" if strat.is_ready else (
                     "pending" if self.s.auto_train else "untrained")
 
@@ -173,11 +182,20 @@ class TradingCore:
                     metrics = await asyncio.to_thread(strat.train, data_cache[sym], self._fng)
                     await asyncio.to_thread(strat.save, checkpoint_path(self.s.checkpoint_dir, name, sym,
                                                                         self.s.interval))
+                    self._refresh_model_hash(name, sym)
                     log.info("Eğitildi %s/%s: %s", name, sym, metrics)
                     await self._set_status(name, sym, "ready")
                 except Exception as exc:  # noqa: BLE001
                     log.exception("Eğitim başarısız %s/%s", name, sym)
                     await self._set_status(name, sym, f"error: {exc}")
+
+    def _refresh_model_hash(self, name: str, sym: str) -> None:
+        strat = self.strategies[name][sym]
+        h = file_digest(checkpoint_path(self.s.checkpoint_dir, name, sym, self.s.interval)) \
+            if strat.requires_training else None
+        self.model_hashes[(name, sym)] = h or digest({
+            "strategy": name, "class": type(strat).__name__,
+            "params": {k: v for k, v in vars(strat).items() if isinstance(v, (int, float, str, bool))}})
 
     async def _set_status(self, name: str, sym: str, status: str) -> None:
         self.status.setdefault(name, {})[sym] = status
@@ -195,6 +213,8 @@ class TradingCore:
         async for payload in sub:
             try:
                 item = NewsItem.from_dict(payload)
+                if any(n["id"] == item.id for n in self.recent_news):
+                    continue  # yeniden başlatma sonrası tekrar yayınlanan haber
                 self.sentiment.add(item)
                 self.recent_news.appendleft(item.to_dict())
                 await self.db.upsert_news(item)
@@ -215,6 +235,11 @@ class TradingCore:
             return
         await self.db.upsert_candles([c])
         self.accuracy.resolve(c.symbol, c.close)
+        if self.journal is not None:
+            try:
+                await self.journal.settle(c)
+            except Exception:  # noqa: BLE001
+                log.exception("Tahmin günlüğü sonuçlandırılamadı")
         await self.run_strategies(c.symbol)
         if c.symbol == self.s.symbols[0]:
             await self.trading.snapshot_equity(c.open_time + self.s.interval_seconds * 1000)
@@ -227,6 +252,9 @@ class TradingCore:
             return
         sentiment = self.sentiment.value(symbol)
         last = df.iloc[-1]
+        closes = df["close"].to_numpy(dtype=float)
+        data_hash = digest({"t": df["open_time"].astype(int).tolist(), "c": closes.tolist()})
+        base_rate = up_rate(closes)
         for name, per_symbol in self.strategies.items():
             strat = per_symbol.get(symbol)
             if strat is None or not strat.is_ready or len(df) < strat.min_history:
@@ -252,7 +280,30 @@ class TradingCore:
                 ))
                 await s.commit()
             await self.broadcast({"type": "prediction", "data": json_safe(record)})
+            if self.journal is not None:
+                await self._journal_issue(name, strat, df, record, pred, data_hash, base_rate)
             await self._act_on_signal(name, symbol, pred, float(last["close"]))
+
+    async def _journal_issue(self, name: str, strat: BaseForecastingStrategy, df: pd.DataFrame,
+                             record: dict[str, Any], pred: dict[str, Any], data_hash: str, base_rate: float) -> None:
+        try:
+            r_hat = float(pred["predicted_return"])
+            sigma = float(strat.uncertainty(df))
+            lo, hi = band(record["close"], r_hat, sigma)
+            res = await self.journal.issue({
+                "strategy": name, "symbol": record["symbol"], "interval": self.s.interval,
+                "reference_open_time": record["open_time"], "reference_close": record["close"],
+                "point": float(pred["predicted_price"]), "lower": float(lo), "upper": float(hi),
+                "predicted_return": r_hat, "sigma": sigma, "probability_up": float(prob_up(r_hat, sigma)),
+                "baseline_probability": base_rate, "signal": pred["signal"],
+                "confidence": float(pred["confidence"]), "sentiment": float(record["sentiment"]),
+                "model_sha256": self.model_hashes.get((name, record["symbol"])), "code_sha256": self.code_hash,
+                "data_sha256": data_hash,
+            })
+            if res["status"] == "issued" and res["mode"] == "late":
+                log.info("Geç tahmin kaydı %s/%s (on_time penceresi kaçırıldı)", name, record["symbol"])
+        except Exception:  # noqa: BLE001
+            log.exception("Tahmin günlüğüne yazılamadı %s/%s", name, record["symbol"])
 
     async def _act_on_signal(self, strategy: str, symbol: str, pred: dict[str, Any], close: float) -> None:
         acc = self.trading.accounts.get(bot_account_id(strategy))

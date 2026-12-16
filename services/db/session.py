@@ -9,7 +9,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
 from services.core.schemas import Candle, NewsItem
-from services.db.models import Base, CandleRow, NewsRow
+from services.db.models import APPEND_ONLY_TABLES, Base, CandleRow, NewsRow
 
 log = logging.getLogger(__name__)
 
@@ -27,9 +27,30 @@ class Database:
     async def init(self) -> None:
         async with self.engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+        await self._append_only_triggers()
         if self.dialect == "postgresql":
             await self._try_timescale()
         log.info("Veritabanı hazır (%s)", self.dialect)
+
+    async def _append_only_triggers(self) -> None:
+        """Tahmin günlüğü tablolarında UPDATE/DELETE'i veritabanı seviyesinde engeller.
+        (Uygulama içi eklemeli kayıt disiplini; DB yöneticisine karşı harici noter değildir.)"""
+        async with self.engine.begin() as conn:
+            if self.dialect == "sqlite":
+                for t in APPEND_ONLY_TABLES:
+                    for op in ("UPDATE", "DELETE"):
+                        await conn.execute(text(
+                            f"CREATE TRIGGER IF NOT EXISTS {t}_no_{op.lower()} BEFORE {op} ON {t} "
+                            f"BEGIN SELECT RAISE(ABORT, '{t} eklemelidir (append-only)'); END"))
+            elif self.dialect == "postgresql":
+                await conn.execute(text(
+                    "CREATE OR REPLACE FUNCTION vek_append_only() RETURNS trigger AS $$ BEGIN "
+                    "RAISE EXCEPTION '% eklemelidir (append-only)', TG_TABLE_NAME; END; $$ LANGUAGE plpgsql"))
+                for t in APPEND_ONLY_TABLES:
+                    await conn.execute(text(f"DROP TRIGGER IF EXISTS {t}_append_only ON {t}"))
+                    await conn.execute(text(
+                        f"CREATE TRIGGER {t}_append_only BEFORE UPDATE OR DELETE ON {t} "
+                        f"FOR EACH ROW EXECUTE FUNCTION vek_append_only()"))
 
     async def _try_timescale(self) -> None:
         try:

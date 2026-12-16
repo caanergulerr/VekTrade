@@ -16,9 +16,13 @@ class SentimentIndex:
         self.half_life = half_life_minutes * 60
         self.items: deque[NewsItem] = deque(maxlen=max_items)
 
-    def add(self, item: NewsItem) -> None:
-        if item.sentiment is not None:
-            self.items.append(item)
+    def add(self, item: NewsItem) -> bool:
+        """Haberi ekler; aynı id daha önce eklendiyse (ör. yeniden başlatma sonrası RSS tekrarı)
+        yok sayar, böylece haber endekste iki kez ağırlık almaz. Eklendiyse True döner."""
+        if item.sentiment is None or any(it.id == item.id for it in self.items):
+            return False
+        self.items.append(item)
+        return True
 
     def value(self, symbol: str | None = None, now: float | None = None) -> float:
         """`symbol` için endeks: o sembolü anan haberler 1.0, genel kripto haberleri 0.5 ağırlıklı."""

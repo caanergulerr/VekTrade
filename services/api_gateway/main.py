@@ -13,6 +13,7 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -163,6 +164,44 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                  "target_time": r.open_time + step, "close": r.close, "predicted_price": r.predicted_price,
                  "predicted_return": r.predicted_return, "signal": r.signal, "confidence": r.confidence,
                  "sentiment": r.sentiment} for r in reversed(rows)]
+
+    # ------------------------------------------------------------------ değişmez tahmin günlüğü (salt okunur)
+    async def _journal(request: Request, strategy: str | None, symbol: str | None, limit: int):
+        core = core_of(request)
+        if core.journal is None:
+            raise HTTPException(404, "Tahmin günlüğü kapalı (VEK_JOURNAL_ENABLED=false)")
+        return await core.journal.read(strategy=strategy, symbol=check_symbol(core, symbol) if symbol else None,
+                                       interval=core.s.interval, limit=limit)
+
+    @app.get("/api/journal")
+    async def journal(request: Request, strategy: str | None = None, symbol: str | None = None,
+                      limit: int = Query(90, ge=1, le=2000)):
+        return json_safe(await _journal(request, strategy, symbol, limit))
+
+    @app.get("/api/journal.csv")
+    async def journal_csv(request: Request, strategy: str | None = None, symbol: str | None = None,
+                          limit: int = Query(2000, ge=1, le=100000)):
+        import csv
+        import io
+
+        data = await _journal(request, strategy, symbol, limit)
+        cols = ["id", "strategy", "symbol", "interval", "mode", "recorded_at_ms", "data_cutoff_ms",
+                "target_open_time", "target_close_time", "reference_close", "point", "lower", "upper",
+                "probability_up", "baseline_probability", "signal", "actual_close", "settled_at_ms",
+                "has_revision", "model_sha256", "code_sha256", "data_sha256"]
+        buf = io.StringIO()
+        w = csv.DictWriter(buf, fieldnames=cols, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(data["items"])
+        return Response(buf.getvalue(), media_type="text/csv",
+                        headers={"Content-Disposition": "attachment; filename=vektrade_journal.csv"})
+
+    @app.get("/api/reports/protocol")
+    async def protocol_report():
+        path = Path("reports/latest_protocol.json")
+        if not path.exists():
+            raise HTTPException(404, "Henüz protokollü eğitim raporu yok (python -m services.forecasting.train)")
+        return json_safe(json.loads(path.read_text(encoding="utf-8")))
 
     @app.get("/api/reports/latest")
     async def latest_report():

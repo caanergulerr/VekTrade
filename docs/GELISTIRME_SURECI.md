@@ -109,7 +109,7 @@ Tüm parçaları birbirine bağlayan `TradingCore`:
 - `/ws` WebSocket: `kline`, `prediction`, `trade`, `portfolios`, `news`, `sentiment` olaylarını canlı yayınlar.
 
 ### Adım 10 — Testler (`tests/`)
-33 test yazıldı:
+33 test yazıldı (test protokolü eklendikten sonra **41**: walk-forward sızıntı kontrolü, Brier seçimi, son test kilidi ve kurcalama tespiti, günlükte tek kayıt, on_time/late, sonuçlandırma, revizyon, append-only tetikleyiciler, SHA-256 doğrulama):
 - **Motor:** PnL, komisyon, slipaj, limit, SL/TP, doğrulama, durum kaydı, risk.
 - **Veri ve özellikler:** İndikatörler ve duygu hizalama.
 - **Modeller:** 4 modelin eğit/tahmin/kaydet/yükle döngüsü ve GCN komşuluk matrisi.
@@ -192,7 +192,7 @@ py -3.11 -m venv .venv                 # macOS/Linux: python3.11 -m venv .venv
 .venv\Scripts\activate                 # macOS/Linux: source .venv/bin/activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
-pytest                                 # 33 test geçmeli
+pytest                                 # 41 test geçmeli
 
 python -m services.forecasting.train   # modelleri eğit (~1 dk) + rapor
 uvicorn services.api_gateway.main:app --port 8000
@@ -258,7 +258,29 @@ pytest
 - Yeni özellik eklendiğinde `tests/` altına testi de eklenmeli.
 - Uçtan uca API testi simüle piyasa kullandığı için internet gerektirmez.
 
-### 6.2 Offline model karşılaştırması (makale tablosu)
+### 6.2 Offline model karşılaştırması: walk-forward + kilitli son test
+Ekip arkadaşımızın **finans.** projesindeki test yöntemi VekTrade'e uyarlandı (`services/forecasting/protocol.py`):
+
+| Kural | VekTrade uygulaması |
+| :--- | :--- |
+| Son test ayrı ve kapalı | Verinin son %20'si (`--holdout-ratio`) **son test**tir. Model seçimi ve eğitim bu etiketleri görmez. |
+| İlerleyen doğrulama | Geliştirme döneminin son **3 bloğu** (`--folds`, varsayılan blok = geliştirme verisinin %10'u) **expanding walk-forward** ile doğrulanır. Her pencerede model sıfırdan eğitilir. |
+| Boşluk (gap) | Eğitim ile doğrulama arasında **1 mum** (`--gap`) boşluk bırakılır. Hedefi doğrulamaya taşan eğitim etiketi dışlanır (`check_no_leakage`). |
+| Seçim ölçütü | 3 pencerenin **ortalama Brier skoru** (yön olasılığı hatası, düşük iyi). *Tarihsel yükseliş oranı* referansı da yarışır; kazanırsa bu da geçerli bir sonuçtur. Hiperparametre araması yapılmaz. |
+| Olasılık ve bant | r̂ ve σ'dan **P(yükseliş) = Φ(r̂/σ)** ve **%80 bant** `close·e^(r̂ ± 1.28σ)` hesaplanır. σ derin modellerde validasyon artıklarının std'si, kural tabanlıda geçmiş getiri std'sidir. |
+| Metrikler | RMSE, MAE, MAPE, R², yön doğruluğu, **Brier**, **bant kapsaması**. Her zaman **naive / tarihsel oran** referansıyla birlikte raporlanır. |
+| Son test bir kez | `--final-test` son testi açar. Sonuç `reports/final_test_locks.json`'a SHA-256 mühürlü yazılır. Aynı **sürüm** (protokol + kod özeti + ayarlar) için tekrar çalıştırılırsa yeniden hesaplanmaz, kilitli sonuç gösterilir. Yeni deneme = yeni kod/ayar sürümü. |
+| Canlıda kullanılan model | Checkpoint yalnızca **geliştirme dönemiyle** eğitilir. Son test etiketleri canlı modele de girmez. |
+
+> Kod özeti hesaplanırken satır sonları LF'e normalize edilir. Böylece Windows'taki git `autocrlf` dönüşümü özeti bozmaz (finans. projesinde karşılaştığımız sorun).
+
+```bash
+python -m services.forecasting.train                 # walk-forward + seçim, son test KAPALI
+python -m services.forecasting.train --final-test    # son testi aç (sürüm başına bir kez!)
+```
+
+**Ne zaman `--final-test`?** Ekip modelleri ve ayarları walk-forward sonuçlarına bakarak dondurduktan sonra, **sunumdan önce bir kez**. Son teste bakıp ayar değiştirip tekrar açmak "test setine bakmak" demektir; protokol bunu engeller.
+
 Sunum için önerilen ayarlar:
 ```bash
 # Saatlik: ~7 ay veri
@@ -266,7 +288,7 @@ python -m services.forecasting.train --interval 1h --candles 5000
 # Günlük: makaledeki ölçeğe en yakın
 python -m services.forecasting.train --interval 1d --candles 1500 --window 30
 ```
-- Çıktı tabloyu terminalde gösterir ve `reports/latest.json`'a yazar (arayüzdeki karşılaştırma tablosu bunu okur).
+- Çıktı tabloyu terminalde gösterir. Sonuçlar `reports/latest.json` (arayüzdeki tablo; "WF RMSE" = walk-forward ortalaması) ve `reports/latest_protocol.json` (sürüm, seçim, son test durumu) dosyalarına yazılır.
 - Her rapor `reports/comparison_<interval>_<zaman>.json` olarak saklanır. Sunumda bu dosyalardaki RMSE / MAE / R² / yön doğruluğu kullanılır.
 - **Mutlaka naive baseline satırıyla birlikte raporlayın.** R² = 0.96 tek başına anlamsızdır; asıl soru "modelin hatası naive'den düşük mü?" sorusudur.
 - Sonuçlar rastgele tohuma (`seed=42`) bağlıdır. Daha sağlam bir sonuç için farklı tohumlarla tekrarlayıp ortalama alınabilir.
@@ -284,13 +306,28 @@ Asıl "canlı borsa simülasyonu" testi budur. Önerilen protokol:
    python -m services.forecasting.train --interval 1h --candles 5000
    ```
 3. **Sistemi en az 1-2 hafta kesintisiz çalıştırın** ([Bölüm 5](#sürekli-724-çalıştırma-seçenekleri)). 1h ile günde 24 tahmin ve model başına 3 coin üretilir; iki haftada ~1000 tahmin anlamlı bir örneklemdir.
-4. **Her gün aynı saatte kayıt alın.** Arayüzdeki "Model Karşılaştırması" tablosundan veya API'den:
+4. **Tahminler otomatik olarak değişmez günlüğe yazılır** (bkz. 6.3.1). Elle kayıt gerekmez. Günlük dışa aktarım için:
    ```bash
-   curl http://localhost:8000/api/strategies > gunluk_kayit_2026-12-03.json
+   curl http://localhost:8000/api/journal.csv?limit=100000 > gunluk_2026-12-03.csv
+   curl http://localhost:8000/api/strategies > portfoy_2026-12-03.json
    ```
-   Toplanacak metrikler: getiri %, Sharpe, max drawdown, kazanma oranı, işlem sayısı, canlı yön doğruluğu, canlı MAPE.
+   Toplanacak metrikler: getiri %, Sharpe, max drawdown, kazanma oranı, işlem sayısı, ayrıca günlükten **zamanında kayıtların** Brier, yön, MAE ve bant kapsaması.
 5. **Deneme süresince kodu ve ayarları değiştirmeyin.** Değiştirirseniz yeni bir veritabanı dosyasıyla yeni deneme başlatın.
 6. **Karşılaştırma ölçütü:** Al-ve-tut getirisi de not edilmeli (dönem başı ve sonu fiyat). Bir model ancak al-ve-tut'tan ve komisyon sonrası pozitif sonuç verirse "başarılı" sayılabilir.
+
+#### 6.3.1 Değişmez tahmin günlüğü (`services/journal/ledger.py`)
+finans. projesindeki *forecast ledger* protokolünün canlı mumlara uyarlamasıdır:
+
+1. Her mum kapanışında her model, bir sonraki mum için tahminini **bir kez** kaydeder: `forecast_journal` tablosu, (strateji, sembol, aralık, hedef mum) başına tek satır. Tekrar çalıştırma önceki kaydı değiştirmez.
+2. Kayıt, hedef mumun ilk **¼'ünde** (`VEK_JOURNAL_ON_TIME_FRACTION`, en fazla 30 dk) yapılmışsa `on_time`, sonra yapılmışsa `late` olur. Geç kayda eski zaman atanmaz. Hedef mum kapandıktan sonra kayıt yapılmaz.
+3. Her kayıtta şunlar saklanır: gerçek kayıt zamanı, veri kesimi, referans fiyat, nokta tahmin, %80 bant, P(yükseliş), tarihsel oran referansı, sinyal, duygu skoru ve **model / kod / veri SHA-256 özetleri**.
+4. Kayıt kimliği, kanonik JSON'un SHA-256 özetidir ve okumada yeniden doğrulanır. Bozuk kayıt `integrity_errors` olarak raporlanır ve skora girmez.
+5. Tahmin, sonuç ve revizyon tabloları SQLite/PostgreSQL **tetikleyicileriyle** UPDATE/DELETE'e kapalıdır (append-only).
+6. Yalnızca **kapanmış** hedef mum sonuçlandırılır. Borsa sonradan farklı kapanış bildirirse ilk sonuç korunur, `journal_revisions`'a uyarı eklenir ve kayıt toplu skordan çıkarılır.
+7. Metrikler **zamanında / geç ayrı** hesaplanır: MAE, RMSE, MAPE, yön, Brier, bant kapsaması. Bunlar *değişimsiz fiyat* (naive MAE) ve *tarihsel oran* (referans Brier) ile karşılaştırılır.
+8. Arayüzdeki **"Değişmez Tahmin Günlüğü"** paneli, `/api/journal` (salt okunur) ve `/api/journal.csv` bunları gösterir.
+
+> Sınır: Bu, uygulama içi eklemeli kayıt disiplinidir. Veritabanı dosyasına doğrudan erişen birine karşı harici bir noter veya zaman damgası değildir.
 
 ### 6.4 Arayüz kontrol listesi (manuel)
 - [ ] Üst barda 3 coin fiyatı canlı değişiyor, "Bağlı" yeşil

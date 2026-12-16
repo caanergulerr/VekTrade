@@ -1,0 +1,1 @@
+"""Değişmez canlı tahmin günlüğü."""

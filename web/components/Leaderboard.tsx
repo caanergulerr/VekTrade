@@ -25,8 +25,8 @@ export default function Leaderboard({ strategies, report, symbol }: { strategies
               <th className={th}>İşlem</th>
               <th className={th} title="Canlı tahminlerde yön doğruluğu">Canlı Yön</th>
               <th className={th} title="Canlı tahminlerde ortalama mutlak % hata">Canlı MAPE</th>
-              <th className={th} title={`Offline test seti (${symbol})`}>Test RMSE</th>
-              <th className={th} title={`Offline test seti (${symbol})`}>Test R²</th>
+              <th className={th} title={`Geliştirme dönemi walk-forward ortalaması (${symbol}); son test kilitli`}>WF RMSE</th>
+              <th className={th} title={`Geliştirme dönemi walk-forward ortalaması (${symbol}); son test kilitli`}>WF R²</th>
             </tr>
           </thead>
           <tbody className="font-mono">
@@ -39,6 +39,7 @@ export default function Leaderboard({ strategies, report, symbol }: { strategies
                     <span className="flex items-center gap-2">
                       <Dot color={colorFor(s.name)} />
                       {s.display_name}
+                      {o?.selected && <span className="rounded bg-sky-500/15 px-1 text-[10px] text-sky-300" title="Geliştirme döneminde ortalama Brier ile seçildi">SEÇİLDİ</span>}
                       {a?.halted && <span className="rounded bg-rose-500/15 px-1 text-[10px] text-rose-400">DURDU</span>}
                     </span>
                   </td>
@@ -80,7 +81,7 @@ export default function Leaderboard({ strategies, report, symbol }: { strategies
       </div>
       {!report && (
         <p className="border-t border-zinc-800 px-4 py-2 text-[11px] text-zinc-500">
-          Offline test metrikleri için: <code className="text-zinc-300">python -m services.forecasting.train</code>
+          Offline (walk-forward) metrikleri için: <code className="text-zinc-300">python -m services.forecasting.train</code>
         </p>
       )}
     </Card>

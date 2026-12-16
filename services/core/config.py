@@ -67,6 +67,10 @@ class Settings(BaseSettings):
     max_drawdown_pct: float = 0.25
     min_confidence: float = 0.0
 
+    # Değişmez tahmin günlüğü (on_time penceresi = aralık × oran, en fazla 30 dk)
+    journal_enabled: bool = True
+    journal_on_time_fraction: float = 0.25
+
     # Servis bayrakları (dağıtık modda ayrı konteynerlerde çalıştırmak için kapatılabilir)
     run_ingestion: bool = True
     run_news: bool = True

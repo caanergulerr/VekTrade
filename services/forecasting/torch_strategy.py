@@ -161,6 +161,10 @@ class TorchForecastingStrategy(BaseForecastingStrategy):
             "confidence": round(min(1.0, abs(r) / (2 * self.effective_threshold)), 4),
         }
 
+    def uncertainty(self, recent_window: pd.DataFrame) -> float:
+        """Validasyon artıklarının std'si (modelin kendi hata ölçeği)."""
+        return max(float(self.resid_std), 1e-6)
+
     def predict_series(self, data: pd.DataFrame, sentiment_data: pd.DataFrame | None = None) -> np.ndarray:
         df = data.reset_index(drop=True)
         out = np.full(len(df), np.nan)

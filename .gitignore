@@ -79,6 +79,8 @@ Thumbs.db
 
 
 # VekTrade çalışma çıktıları
-reports/
+reports/*
+# Son test kilidi ekipçe paylaşılır (sürüm başına bir kez açılır kuralı herkes için geçerli olsun)
+!reports/final_test_locks.json
 *.tsbuildinfo
 .hf_cache/

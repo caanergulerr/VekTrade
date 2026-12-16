@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, BigInteger, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, BigInteger, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -117,3 +117,42 @@ class EquitySnapshot(Base):
     wallet_id: Mapped[str] = mapped_column(ForeignKey("wallets.id"), index=True)
     timestamp: Mapped[int] = mapped_column(BigInteger)  # ms
     equity: Mapped[float] = mapped_column(Float)
+
+
+# --------------------------------------------------------------------------- değişmez tahmin günlüğü
+class ForecastJournalRow(Base):
+    """Mühürlü canlı tahmin. (strateji, sembol, aralık, hedef mum) başına tek kayıt.
+    `id` = payload'ın SHA-256 özeti; okumada yeniden doğrulanır. UPDATE/DELETE tetikleyiciyle engellidir."""
+    __tablename__ = "forecast_journal"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    strategy: Mapped[str] = mapped_column(String(64))
+    symbol: Mapped[str] = mapped_column(String(32))
+    interval: Mapped[str] = mapped_column(String(8))
+    target_open_time: Mapped[int] = mapped_column(BigInteger)  # tahmin edilen mumun açılışı (ms)
+    recorded_at: Mapped[int] = mapped_column(BigInteger)  # gerçek kayıt zamanı (ms) — geriye tarih atılmaz
+    mode: Mapped[str] = mapped_column(String(8))  # on_time | late
+    payload: Mapped[str] = mapped_column(Text)
+
+    __table_args__ = (
+        UniqueConstraint("strategy", "symbol", "interval", "target_open_time", name="uq_journal_target"),
+        Index("ix_journal_sym_target", "symbol", "interval", "target_open_time"),
+    )
+
+
+class JournalOutcomeRow(Base):
+    """İlk gerçekleşme (hedef mumun kapanışı). Eklemeli; değiştirilemez."""
+    __tablename__ = "journal_outcomes"
+    forecast_id: Mapped[str] = mapped_column(ForeignKey("forecast_journal.id"), primary_key=True)
+    actual_close: Mapped[float] = mapped_column(Float)
+    settled_at: Mapped[int] = mapped_column(BigInteger)
+
+
+class JournalRevisionRow(Base):
+    """Kaynak sonradan farklı kapanış bildirirse uyarı. İlk sonuç korunur, kayıt toplu skordan çıkar."""
+    __tablename__ = "journal_revisions"
+    forecast_id: Mapped[str] = mapped_column(ForeignKey("forecast_journal.id"), primary_key=True)
+    actual_close: Mapped[float] = mapped_column(Float, primary_key=True)
+    observed_at: Mapped[int] = mapped_column(BigInteger)
+
+
+APPEND_ONLY_TABLES = ("forecast_journal", "journal_outcomes", "journal_revisions")

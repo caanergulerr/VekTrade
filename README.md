@@ -25,7 +25,7 @@ python -m venv .venv
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 
-# 1) (Opsiyonel) Modelleri eğit + offline karşılaştırma raporu üret (~1 dk)
+# 1) (Opsiyonel) Modelleri eğit + walk-forward karşılaştırma raporu üret (~3-4 dk)
 python -m services.forecasting.train
 
 # 2) Backend: veri akışı + duygu analizi + tahmin motoru + paper trading + API
@@ -130,7 +130,13 @@ Tüm modeller `services/forecasting/base.py` içindeki `BaseForecastingStrategy`
 **Duygu özelliği:** canlıda RoBERTa haber endeksi; eğitimde geçmiş haber arşivi olmadığından *Crypto Fear & Greed* endeksi vekil olarak kullanılır.
 **Sinyal:** derin modellerde eşik adaptiftir: validasyondaki |tahmin| dağılımının %80'lik dilimi (`VEK_SIGNAL_THRESHOLD_QUANTILE`). Yani model yalnızca kendi en güçlü tahminlerinde işlem açar.
 
-`python -m services.forecasting.train` kronolojik %80/%20 ayrımıyla tüm modelleri eğitir ve makaledeki gibi **RMSE, MAE, MAPE, R²** ile **yön doğruluğunu** raporlar. Her zaman bir **naive (persistence) baseline** ile birlikte raporlanır: fiyat-seviyesinde R² değerleri bu baseline ile kıyaslanmadan yorumlanmamalıdır. Rapor `reports/latest.json`'a yazılır ve arayüzdeki karşılaştırma tablosunda gösterilir.
+### 🧪 Test protokolü
+
+**Offline:** `python -m services.forecasting.train`, verinin son %20'sini **kilitli son test** olarak ayırır. Geliştirme döneminde **3 ilerleyen walk-forward penceresi** (1 mum boşluk, sızıntı kontrolü) ile **RMSE, MAE, MAPE, R², yön doğruluğu, Brier ve %80 bant kapsamasını** raporlar. Model seçimi **ortalama Brier** ile yapılır; *naive / tarihsel oran* referansı da adaydır. `--final-test` son testi **sürüm başına yalnızca bir kez** açar ve sonucu SHA-256 ile mühürler (`reports/final_test_locks.json`). Canlı checkpoint'ler yalnızca geliştirme verisiyle eğitilir.
+
+**Canlı:** Her tahmin **değişmez tahmin günlüğüne** (`forecast_journal`) bir kez yazılır. Kayıtlar *zamanında* / *geç* diye ayrılır, SHA-256 ile mühürlenir ve tetikleyiciler UPDATE/DELETE'i engeller. Hedef mum kapanınca sonuçlandırılır; revize edilen kapanışlar skordan çıkarılır. Metrikler naive ve tarihsel oran referanslarıyla karşılaştırılır.
+
+Ayrıntılar: [docs/GELISTIRME_SURECI.md §6](docs/GELISTIRME_SURECI.md#6-test-süreci). Yöntem, ekip arkadaşımızın *finans.* projesindeki protokolden uyarlanmıştır.
 
 > **Not:** Makaledeki hibrit model günlük verilerle değerlendirilmiştir. 1 dakikalık mumlarda kısa vadeli fiyat hareketleri büyük oranda gürültü olduğundan tüm modeller naive baseline'a çok yakın sonuç verir. Daha anlamlı karşılaştırma için `--interval 1h --candles 5000` gibi daha uzun periyotlar önerilir (canlı sistem için `VEK_INTERVAL=1h`).
 
@@ -160,7 +166,10 @@ Tüm modeller `services/forecasting/base.py` içindeki `BaseForecastingStrategy`
 | GET | `/api/news?limit=30` | Skorlanmış haberler |
 | GET | `/api/strategies` | Model durumu, son tahminler, canlı doğruluk, bot performansı |
 | GET | `/api/predictions?symbol=BTCUSDT&strategy=gcn_bilstm` | Tahmin geçmişi |
-| GET | `/api/reports/latest` | Offline model karşılaştırma raporu |
+| GET | `/api/reports/latest` | Offline model karşılaştırma raporu (walk-forward) |
+| GET | `/api/reports/protocol` | Protokol sürümü, Brier ile seçilen modeller, son test durumu |
+| GET | `/api/journal?symbol=&strategy=&limit=` | Değişmez tahmin günlüğü (salt okunur): kayıtlar + on_time/late metrikleri |
+| GET | `/api/journal.csv` | Günlüğün CSV dışa aktarımı |
 | GET / POST | `/api/accounts` | Hesapları listele / yeni sanal hesap aç |
 | GET | `/api/accounts/{id}` | Portföy özeti + performans |
 | POST | `/api/accounts/{id}/orders` | Emir (`MARKET`/`LIMIT`, opsiyonel `stop_loss`, `take_profit`) |

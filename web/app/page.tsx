@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { EquitySeries } from "@/components/EquityChart";
+import JournalPanel from "@/components/JournalPanel";
 import Leaderboard from "@/components/Leaderboard";
 import NewsFeed from "@/components/NewsFeed";
 import OrderPanel from "@/components/OrderPanel";
@@ -284,6 +285,8 @@ export default function Dashboard() {
         </div>
 
         <Leaderboard strategies={strategies} report={report} symbol={symbol} />
+
+        <JournalPanel symbol={symbol} strategies={strategies} />
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <Card title="Özsermaye Eğrileri (getiri %)" className="lg:col-span-7">
