@@ -311,7 +311,7 @@ export default function Dashboard() {
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               <div className="min-w-0 lg:col-span-8">
-                <TradesTable trades={trades} accounts={accounts} accountId={account} allBots={allBotTrades} onAllBots={setAllBotTrades} prices={livePrices} />
+                <TradesTable trades={trades} accounts={accounts} accountId={account} allBots={allBotTrades} onAllBots={setAllBotTrades} />
               </div>
               <div className="min-w-0 lg:col-span-4">
                 <NewsFeed news={news} />

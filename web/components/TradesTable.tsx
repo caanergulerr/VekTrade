@@ -10,7 +10,6 @@ export default function TradesTable({
   accountId,
   allBots,
   onAllBots,
-  prices,
 }: {
   trades: Trade[];
   accounts: Account[];
@@ -18,13 +17,14 @@ export default function TradesTable({
   accountId: string;
   allBots: boolean;
   onAllBots: (v: boolean) => void;
-  prices: Record<string, number>;
 }) {
   // Bir alış, aynı hesap+sembolde kendisinden sonra satış yoksa hâlâ açıktır
   const isClosed = (b: Trade) =>
     trades.some(
       (s) => s.side === "SELL" && s.account_id === b.account_id && s.symbol === b.symbol && Date.parse(s.timestamp) > Date.parse(b.timestamp),
     );
+  // Satılmamış (hâlâ eldeki) alımlar geçmişe alınmaz; onlar portföyde "Elimdeki coinler" altında görünür
+  const done = trades.filter((t) => t.side === "SELL" || isClosed(t));
   const cols = allBots ? 7 : 6;
   const name = accounts.find((a) => a.id === accountId)?.name ?? accountId;
   return (
@@ -52,14 +52,14 @@ export default function TradesTable({
             </tr>
           </thead>
           <tbody className="font-mono">
-            {trades.length === 0 && (
+            {done.length === 0 && (
               <tr>
                 <td colSpan={cols} className="px-3 py-6 text-center font-sans text-zinc-500">
-                  Henüz işlem yok
+                  Henüz tamamlanmış işlem yok (satılmamış alımlar portföyde görünür)
                 </td>
               </tr>
             )}
-            {trades.map((t) => (
+            {done.map((t) => (
               <tr key={`${t.account_id ?? ""}-${t.id}`} className="border-t border-zinc-800/60">
                 <td className="px-3 py-1.5 text-zinc-500">{new Date(t.timestamp).toLocaleTimeString("tr-TR")}</td>
                 {allBots && (
@@ -75,7 +75,7 @@ export default function TradesTable({
                 </td>
                 <td className="px-3 py-1.5 text-right">{fmtPrice(t.price)}</td>
                 <td className="px-3 py-1.5 text-right">{fmtQty(t.quantity)}</td>
-                <PnlCell t={t} closed={t.side === "BUY" && isClosed(t)} price={prices[t.symbol]} />
+                <PnlCell t={t} />
                 <td className="px-3 py-1.5 font-sans text-zinc-400">{REASON[t.reason] ?? (t.reason.startsWith("signal:") ? "Model önerisi" : t.reason)}</td>
               </tr>
             ))}
@@ -86,24 +86,16 @@ export default function TradesTable({
   );
 }
 
-function PnlCell({ t, closed, price }: { t: Trade; closed: boolean; price?: number }) {
+function PnlCell({ t }: { t: Trade }) {
   if (t.side === "SELL")
     return (
       <td className={`px-3 py-1.5 text-right ${pnlClass(t.realized_pnl)}`} title="Bu satıştan elde edilen kâr/zarar (masraflar dahil)">
         {fmtUsd(t.realized_pnl, true)}
       </td>
     );
-  if (closed)
-    return (
-      <td className="px-3 py-1.5 text-right font-sans text-zinc-500" title="Bu alım satıldı; kâr/zarar satış satırında">
-        satıldı
-      </td>
-    );
-  if (price == null) return <td className="px-3 py-1.5 text-right text-zinc-600">—</td>;
-  const pnl = (price - t.price) * t.quantity - t.fee;
   return (
-    <td className={`px-3 py-1.5 text-right ${pnlClass(pnl)}`} title="Henüz satılmadı: güncel fiyata göre anlık kâr/zarar">
-      {fmtUsd(pnl, true)} <span className="font-sans text-[10px] text-zinc-500">elde</span>
+    <td className="px-3 py-1.5 text-right font-sans text-zinc-500" title="Bu alım satıldı; kâr/zarar satış satırında">
+      satıldı
     </td>
   );
 }
