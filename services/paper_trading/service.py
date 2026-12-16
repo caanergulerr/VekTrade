@@ -99,6 +99,31 @@ class TradingService:
         await self.flush(account_id)
         return acc
 
+    async def void_open_positions(self, scope: str = "all") -> dict[str, int]:
+        """Açılışta, bir önceki çalışmadan kalan bitmemiş işlemleri iptal eder (bkz. engine.void_open_positions).
+        scope: all | bots | none"""
+        voided: dict[str, int] = {}
+        if scope == "none":
+            return voided
+        for acc in self.accounts.values():
+            if scope == "bots" and acc.kind != "bot":
+                continue
+            res = acc.engine.void_open_positions()
+            if not res["trades"] and not res["orders"]:
+                continue
+            async with self.db.session() as s:
+                if res["trades"]:
+                    await s.execute(delete(Trade).where(Trade.wallet_id == acc.id, Trade.id.in_(res["trades"])))
+                if res["orders"]:
+                    await s.execute(delete(Order).where(Order.wallet_id == acc.id, Order.id.in_(res["orders"])))
+                await s.commit()
+            acc.persisted_trades = len(acc.engine.trade_history)
+            await self.flush(acc.id)  # iptal edilen limit emirler + yeni cüzdan durumu
+            voided[acc.id] = len(res["trades"])
+        if voided:
+            log.info("Bitmemiş işlemler iptal edildi (hesap: silinen alım sayısı): %s", voided)
+        return voided
+
     # ------------------------------------------------------------------ kalıcılık
     async def flush(self, account_id: str) -> list[dict[str, Any]]:
         """Motorda biriken yeni emir/işlemleri DB'ye yazar, cüzdan durumunu günceller. Yeni işlemleri döner."""

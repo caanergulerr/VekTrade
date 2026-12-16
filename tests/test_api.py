@@ -87,3 +87,20 @@ def test_websocket_hello(client):
     with client.websocket_connect("/ws") as ws:
         msg = ws.receive_json()
         assert msg["type"] == "hello" and msg["data"]["symbols"] == ["BTCUSDT", "ETHUSDT"]
+
+
+def test_restart_voids_unfinished_trades(tmp_path):
+    settings = Settings(
+        database_url=f"sqlite+aiosqlite:///{tmp_path / 'restart.db'}",
+        market_source="simulated", symbols=["BTCUSDT"], interval="1m", history_limit=100,
+        strategies=["rsi_ema"], auto_train=False, run_ingestion=False, run_news=False, run_sentiment=False,
+        checkpoint_dir=str(tmp_path / "ckpt"),
+    )
+    with TestClient(create_app(settings)) as c:
+        assert c.post("/api/accounts/demo/orders", json={"symbol": "BTCUSDT", "side": "BUY", "quantity": 0.01}
+                      ).status_code == 201
+        assert len(c.get("/api/accounts/demo/trades").json()) == 1
+    with TestClient(create_app(settings)) as c:  # terminal kapatılıp yeniden açıldı
+        acc = c.get("/api/accounts/demo").json()
+        assert acc["positions"] == [] and acc["total_equity_usdt"] == pytest.approx(10_000)
+        assert c.get("/api/accounts/demo/trades").json() == []

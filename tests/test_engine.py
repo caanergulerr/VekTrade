@@ -111,3 +111,24 @@ def test_risk_manager_sizing_and_halt():
     assert rm.is_halted(e) and rm.buy_quantity(e, 70) == 0
     sl, tp = rm.protection_levels(100)
     assert sl < 100 < tp
+
+
+def test_void_open_positions_refunds_and_hides_unsold_buys():
+    from services.paper_trading.engine import PaperTradingEngine
+
+    e = PaperTradingEngine(10_000, 0.001, 0.0)
+    e.execute_market_order("BTCUSDT", "BUY", 0.1, 100)
+    e.execute_market_order("BTCUSDT", "SELL", 0.1, 110)  # tamamlanmış işlem
+    realized = e.trade_history[-1]["realized_pnl"]
+    cash_before = e.balance_usdt
+    e.execute_market_order("BTCUSDT", "BUY", 0.2, 120)  # bitmemiş
+    e.set_protection("BTCUSDT", stop_loss=100)
+    e.place_limit_order("ETHUSDT", "BUY", 1, 10)
+
+    res = e.void_open_positions()
+    assert len(res["trades"]) == 1
+    assert [t["side"] for t in e.trade_history] == ["BUY", "SELL"]  # tamamlanan çift korundu
+    assert e.balance_usdt == pytest.approx(cash_before)  # alış (komisyon dahil) iade edildi
+    assert e.available_quantity("BTCUSDT") == 0 and not e.open_orders
+    assert e.trade_history[-1]["realized_pnl"] == realized
+    assert e.on_price("BTCUSDT", 50) == []  # SL kaldırıldı, sahte satış yok

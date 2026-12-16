@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     max_drawdown_pct: float = 0.25
     min_confidence: float = 0.0
 
+    # Açılışta önceki çalışmadan kalan bitmemiş (satılmamış) işlemler iptal edilir: all | bots | none
+    void_open_positions_on_start: str = "all"
+
     # Değişmez tahmin günlüğü (on_time penceresi = aralık × oran, en fazla 30 dk)
     journal_enabled: bool = True
     journal_on_time_fraction: float = 0.25

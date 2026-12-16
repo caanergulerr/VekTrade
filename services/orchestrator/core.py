@@ -75,6 +75,9 @@ class TradingCore:
     # ------------------------------------------------------------------ yaşam döngüsü
     async def start(self) -> None:
         await self.trading.load(self.s.strategies)
+        # Sistem kapalıyken fiyat takip edilemedi; bitmemiş işlemler açılışta iptal edilir ki
+        # aradaki fiyat sıçraması sahte kâr/zarar (ör. gecikmiş stop-loss) üretmesin
+        await self.trading.void_open_positions(self.s.void_open_positions_on_start)
         await self._backfill()
         await self._load_news()
         self._init_strategies()

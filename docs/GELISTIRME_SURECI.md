@@ -214,7 +214,8 @@ Notlar:
 | | Kapatınca |
 | :--- | :--- |
 | Binance akışı, haber toplama, tahminler, **bot işlemleri** | **Durur.** Sistem kapalıyken hiçbir işlem yapılmaz |
-| Cüzdan bakiyeleri, pozisyonlar, SL/TP, açık emirler | **Kalır** (`vektrade.db` içindeki `wallets.state`) |
+| Cüzdan bakiyeleri ve tamamlanmış işlemler | **Kalır** (`vektrade.db` içindeki `wallets.state`) |
+| **Bitmemiş işlemler** (satılmamış alımlar, SL/TP, bekleyen emirler) | **Açılışta iptal edilir:** alım hiç yapılmamış sayılır, para iade edilir, işlem geçmişinden silinir |
 | İşlem geçmişi, tahmin geçmişi, haberler, özsermaye kayıtları | **Kalır** |
 | Eğitilmiş modeller | **Kalır** (`checkpoints/`) |
 
@@ -222,7 +223,7 @@ Tekrar açtığınızda sistem kaldığı yerden devam eder:
 - Son 500 mum yeniden indirilir.
 - Cüzdanlar ve modeller yüklenir.
 - Kapalı geçen sürede işlem yapılmamış olur. Özsermaye grafiğinde bu süre bir boşluk olarak görünür.
-- Bu arada fiyat SL seviyesinin altına inip geri çıktıysa o stop tetiklenmemiş olur. Sistem açıldığında fiyat hâlâ SL altındaysa ilk tick'te tetiklenir.
+- **Bitmemiş işlemler iptal edilir** (`VEK_VOID_OPEN_POSITIONS_ON_START=all`, seçenekler `all | bots | none`). Sistem kapalıyken fiyat takip edilemediği için, açık kalan bir pozisyon açılışta aradaki fiyat sıçramasıyla gecikmiş bir stop-loss'a takılıp sahte bir zarar yazardı. (Bunu 2 haftalık kapalı kalmadan sonra botlarda -%10'luk zararla yaşadık.)
 
 Sıfırdan başlamak için: arayüzde "Sıfırla" butonu ya da `vektrade.db` dosyasını silmek.
 

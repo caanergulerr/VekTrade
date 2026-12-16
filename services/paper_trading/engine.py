@@ -200,6 +200,34 @@ class PaperTradingEngine:
         self.order_history.append(asdict(order))
         return asdict(order)
 
+    def void_open_positions(self) -> dict[str, list[str]]:
+        """Bitmemiş işlemleri hiç yapılmamış sayar (sistem kapanıp açıldığında kullanılır).
+
+        * Açık pozisyonun maliyeti (alış komisyonu dahil) nakde iade edilir, pozisyon ve SL/TP silinir.
+        * Son satıştan sonraki (yani satılmamış) alımlar işlem geçmişinden çıkarılır.
+        * Bekleyen limit emirler iptal edilir (ayrılan bakiye serbest kalır).
+        Gerçekleşmiş kâr/zarar değişmez. Silinen işlem ve emir kimliklerini döner.
+        """
+        removed_trades: list[str] = []
+        removed_orders: list[str] = []
+        for sym, pos in self.positions.items():
+            if pos.quantity <= EPS:
+                continue
+            self.balance_usdt += pos.quantity * pos.avg_price
+            pos.quantity, pos.avg_price, pos.stop_loss, pos.take_profit = 0.0, 0.0, None, None
+            last_sell = max((i for i, t in enumerate(self.trade_history) if t["symbol"] == sym and t["side"] == "SELL"),
+                            default=-1)
+            for t in self.trade_history[last_sell + 1:]:
+                if t["symbol"] == sym and t["side"] == "BUY":
+                    removed_trades.append(t["id"])
+                    removed_orders.append(t["order_id"])
+        drop = set(removed_trades)
+        self.trade_history = [t for t in self.trade_history if t["id"] not in drop]
+        for oid in list(self.open_orders):
+            self.cancel_order(oid)
+        self.peak_equity = max(self.peak_equity, self.equity())
+        return {"trades": removed_trades, "orders": removed_orders}
+
     def set_protection(self, symbol: str, stop_loss: float | None = None,
                        take_profit: float | None = None) -> dict[str, Any]:
         pos = self.positions.get(symbol)
