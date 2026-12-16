@@ -31,6 +31,7 @@ interface Props {
 }
 
 export default function PriceChart({ candles, predictions, overlays, trades, intervalMs }: Props) {
+  const firstCandleTime = candles.length ? candles[0].open_time : -Infinity;
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const candleSeries = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -135,14 +136,25 @@ export default function PriceChart({ candles, predictions, overlays, trades, int
         lines.current.set(name, s);
       }
       const seen = new Set<number>();
-      const data = predictions
-        .filter((p) => p.strategy === name)
+      // Grafikteki ilk mumdan eski tahminleri gösterme (ör. haftalar önceki oturumdan kalanlar)
+      const points = predictions
+        .filter((p) => p.strategy === name && p.target_time >= firstCandleTime)
         .map((p) => ({ time: ts(p.target_time), value: p.predicted_price }))
         .filter((p) => (seen.has(p.time) ? false : (seen.add(p.time), true)))
         .sort((a, b) => a.time - b.time);
+      // Tahmin akışında boşluk varsa (sunucu kapalıydı, model eğitiliyordu) çizgiyi kes:
+      // araya boş (whitespace) nokta koyulmazsa iki uzak nokta düz bir köprüyle birleşir.
+      const gapSec = (intervalMs / 1000) * 1.5;
+      const data: ({ time: UTCTimestamp; value: number } | { time: UTCTimestamp })[] = [];
+      points.forEach((p, i) => {
+        if (i > 0 && p.time - points[i - 1].time > gapSec) {
+          data.push({ time: (points[i - 1].time + intervalMs / 1000) as UTCTimestamp });
+        }
+        data.push(p);
+      });
       s.setData(data);
     }
-  }, [predictions, overlays]);
+  }, [predictions, overlays, firstCandleTime, intervalMs]);
 
   // işlem işaretleri
   useEffect(() => {
