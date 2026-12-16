@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { NewsItem } from "@/lib/api";
 import { baseAsset, timeAgo } from "@/lib/format";
 import { Card } from "./ui";
@@ -8,12 +11,26 @@ function Score({ v }: { v: number | null }) {
   return <span className={`font-mono ${cls}`}>{v >= 0 ? "+" : ""}{v.toFixed(2)}</span>;
 }
 
+const COLLAPSED = 5;
+
 export default function NewsFeed({ news }: { news: NewsItem[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? news : news.slice(0, COLLAPSED);
   return (
-    <Card title="Haber Akışı & Duygu Skorları" className="max-h-[460px]">
+    <Card
+      title="Haber Akışı & Duygu Skorları"
+      className="max-h-[460px]"
+      right={
+        news.length > COLLAPSED && (
+          <button onClick={() => setAll((v) => !v)} className="text-[11px] text-zinc-400 hover:text-zinc-200">
+            {all ? "daralt" : `tümü (${news.length})`}
+          </button>
+        )
+      }
+    >
       <ul className="h-full max-h-[410px] divide-y divide-zinc-800/70 overflow-y-auto">
         {news.length === 0 && <li className="p-4 text-sm text-zinc-500">Haberler yükleniyor…</li>}
-        {news.map((n) => (
+        {shown.map((n) => (
           <li key={n.id} className="flex gap-3 px-4 py-2.5">
             <div className="w-11 shrink-0 pt-0.5 text-right text-xs"><Score v={n.sentiment} /></div>
             <div className="min-w-0">

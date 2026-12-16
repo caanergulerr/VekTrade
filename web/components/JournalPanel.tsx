@@ -113,7 +113,9 @@ export default function JournalPanel({ symbol, strategies }: { symbol: string; s
       </div>
 
       {data && data.items.length > 0 && (
-        <div className="overflow-x-auto border-t border-zinc-800">
+        <details className="border-t border-zinc-800">
+          <summary className="cursor-pointer px-4 py-2 text-[11px] text-zinc-400 hover:text-zinc-200">Son {data.items.length} kayıt</summary>
+          <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-xs">
             <thead className="text-[10px] uppercase tracking-wide text-zinc-500">
               <tr>
@@ -124,12 +126,11 @@ export default function JournalPanel({ symbol, strategies }: { symbol: string; s
                 <th className="px-3 py-1.5 text-right font-medium">Tahmin [%80 bant]</th>
                 <th className="px-3 py-1.5 text-right font-medium">P(↑)</th>
                 <th className="px-3 py-1.5 text-right font-medium">Gerçekleşen</th>
-                <th className="px-3 py-1.5 text-left font-medium">Özet</th>
               </tr>
             </thead>
             <tbody className="font-mono text-zinc-300">
               {data.items.map((i) => (
-                <tr key={i.id} className="border-t border-zinc-800/40">
+                <tr key={i.id} className="border-t border-zinc-800/40" title={`SHA-256: ${i.id}`}>
                   <td className="px-3 py-1.5">{new Date(i.target_open_time).toLocaleTimeString("tr-TR")}</td>
                   <td className="px-3 py-1.5 font-sans">
                     <span className="flex items-center gap-1.5">
@@ -153,14 +154,12 @@ export default function JournalPanel({ symbol, strategies }: { symbol: string; s
                     )}
                     {i.has_revision && <span className="ml-1 text-amber-400" title="Revizyon uyarısı">⚠</span>}
                   </td>
-                  <td className="px-3 py-1.5 text-zinc-600" title={i.id}>
-                    {i.id.slice(0, 10)}…
-                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </details>
       )}
 
       <p className="border-t border-zinc-800 px-4 py-2 text-[11px] leading-relaxed text-zinc-500">

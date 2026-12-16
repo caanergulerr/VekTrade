@@ -8,6 +8,7 @@ Bu proje; Fırat Üniversitesi Teknoloji Fakültesi Yazılım Mühendisliği Bö
 ---
 
 > 📘 Geliştirme süreci, ekip kurulumu, sürekli çalıştırma ve test protokolü: **[docs/GELISTIRME_SURECI.md](docs/GELISTIRME_SURECI.md)**
+> 🎤 Yazılım tasarımı ve mimarisi sunum metni (algoritmalar, tasarım desenleri, arayüz): **[docs/SUNUM.md](docs/SUNUM.md)**
 
 ## 🚀 Hızlı Başlangıç (tek komut, Docker gerektirmez)
 

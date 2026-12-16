@@ -32,7 +32,6 @@ from services.ingestion.binance import BinanceKlineStream, fetch_history
 from services.ingestion.news import NewsCollector
 from services.ingestion.simulated import SimulatedKlineStream, generate_history
 from services.journal.ledger import ForecastJournal
-from services.orchestrator.live_accuracy import LiveAccuracy
 from services.orchestrator.market_state import MarketState
 from services.paper_trading.engine import EPS
 from services.paper_trading.risk import RiskManager
@@ -58,7 +57,6 @@ class TradingCore:
         self.trading = TradingService(db, settings.initial_balance, settings.commission_pct, settings.slippage_pct)
         self.risk = RiskManager(settings.position_fraction, settings.stop_loss_pct, settings.take_profit_pct,
                                 settings.max_drawdown_pct)
-        self.accuracy = LiveAccuracy()
         self.journal = ForecastJournal(db, settings.journal_on_time_fraction) if settings.journal_enabled else None
         self.code_hash = code_digest()
         self.model_hashes: dict[tuple[str, str], str] = {}
@@ -234,7 +232,6 @@ class TradingCore:
         if not new_close:
             return
         await self.db.upsert_candles([c])
-        self.accuracy.resolve(c.symbol, c.close)
         if self.journal is not None:
             try:
                 await self.journal.settle(c)
@@ -270,7 +267,6 @@ class TradingCore:
                 "close": float(last["close"]), "sentiment": sentiment, **pred,
             }
             self.latest_predictions.setdefault(name, {})[symbol] = record
-            self.accuracy.record(name, symbol, float(last["close"]), float(pred["predicted_price"]))
             async with self.db.session() as s:
                 s.add(PredictionRow(
                     symbol=symbol, interval=self.s.interval, strategy=name, open_time=record["open_time"],
@@ -349,7 +345,6 @@ class TradingCore:
                 "display_name": sample.display_name if sample else name,
                 "status": self.status.get(name, {}),
                 "offline_metrics": {sym: st.metrics for sym, st in per_symbol.items() if st.metrics},
-                "live_accuracy": self.accuracy.summary(name),
                 "latest": self.latest_predictions.get(name, {}),
                 "account": None if acc is None else {
                     "id": acc.id, **{k: v for k, v in acc.engine.get_portfolio_summary(prices).items()

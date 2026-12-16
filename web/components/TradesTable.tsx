@@ -1,5 +1,5 @@
 import type { Account, Trade } from "@/lib/api";
-import { ALL_BOTS, baseAsset, colorFor, fmtPrice, fmtQty, fmtUsd, pnlClass } from "@/lib/format";
+import { baseAsset, colorFor, fmtPrice, fmtQty, fmtUsd, pnlClass } from "@/lib/format";
 import { Card, Dot } from "./ui";
 
 const REASON: Record<string, string> = { manual: "Manuel", stop_loss: "Stop-Loss", take_profit: "Take-Profit" };
@@ -8,13 +8,16 @@ export default function TradesTable({
   trades,
   accounts,
   accountId,
-  onAccount,
+  allBots,
+  onAllBots,
   prices,
 }: {
   trades: Trade[];
   accounts: Account[];
+  /** Portföy panelinde seçili hesap (tek hesap seçimi sayfada ortaktır) */
   accountId: string;
-  onAccount: (id: string) => void;
+  allBots: boolean;
+  onAllBots: (v: boolean) => void;
   prices: Record<string, number>;
 }) {
   // Bir alış, aynı hesap+sembolde kendisinden sonra satış yoksa hâlâ açıktır
@@ -22,25 +25,17 @@ export default function TradesTable({
     trades.some(
       (s) => s.side === "SELL" && s.account_id === b.account_id && s.symbol === b.symbol && Date.parse(s.timestamp) > Date.parse(b.timestamp),
     );
-  const allBots = accountId === ALL_BOTS;
   const cols = allBots ? 7 : 6;
+  const name = accounts.find((a) => a.id === accountId)?.name ?? accountId;
   return (
     <Card
-      title="İşlem Geçmişi"
+      title={`İşlem Geçmişi · ${allBots ? "tüm botlar" : name}`}
       className="max-h-[460px]"
       right={
-        <select
-          value={accountId}
-          onChange={(e) => onAccount(e.target.value)}
-          className="rounded border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-xs text-zinc-300"
-        >
-          <option value={ALL_BOTS}>Tüm botlar</option>
-          {accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
+        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-zinc-400">
+          <input type="checkbox" checked={allBots} onChange={(e) => onAllBots(e.target.checked)} className="accent-emerald-500" />
+          tüm botlar
+        </label>
       }
     >
       <div className="max-h-[410px] overflow-auto">

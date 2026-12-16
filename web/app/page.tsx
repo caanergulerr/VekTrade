@@ -6,6 +6,7 @@ import type { EquitySeries } from "@/components/EquityChart";
 import JournalPanel from "@/components/JournalPanel";
 import Leaderboard from "@/components/Leaderboard";
 import NewsFeed from "@/components/NewsFeed";
+import OfflineReportTable from "@/components/OfflineReportTable";
 import OrderPanel from "@/components/OrderPanel";
 import PortfolioPanel from "@/components/PortfolioPanel";
 import SentimentGauge from "@/components/SentimentGauge";
@@ -32,6 +33,13 @@ const EquityChart = dynamic(() => import("@/components/EquityChart"), { ssr: fal
 
 const INTERVAL_MS: Record<string, number> = { "1m": 6e4, "3m": 18e4, "5m": 3e5, "15m": 9e5, "30m": 18e5, "1h": 36e5, "4h": 144e5, "1d": 864e5 };
 const MAX_CANDLES = 600;
+const MAX_OVERLAYS = 2; // üst üste binen çizgiler okunmuyor
+const TABS = [
+  { id: "live", label: "Canlı İşlem" },
+  { id: "compare", label: "Model Karşılaştırma" },
+  { id: "test", label: "Test & Doğrulama" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
 
 /** Tek hesabın ya da tüm bot hesaplarının işlemlerini (yeniden eskiye) getirir. */
 async function loadTrades(id: string): Promise<Trade[]> {
@@ -53,8 +61,11 @@ export default function Dashboard() {
   const [newsCount, setNewsCount] = useState(0);
   const [report, setReport] = useState<OfflineReport[] | null>(null);
   const [overlays, setOverlays] = useState<string[]>(["gcn_bilstm"]);
-  const [tradeAccount, setTradeAccount] = useState(ALL_BOTS);
-  const [portfolioAccount, setPortfolioAccount] = useState("demo");
+  const [tab, setTab] = useState<Tab>("live");
+  // Sayfada tek hesap seçimi: portföy ve işlem geçmişi aynı hesabı gösterir
+  const [account, setAccount] = useState("demo");
+  const [allBotTrades, setAllBotTrades] = useState(false);
+  const tradeAccount = allBotTrades ? ALL_BOTS : account;
   const [trades, setTrades] = useState<Trade[]>([]);
   const [chartTrades, setChartTrades] = useState<Trade[]>([]);
   const [equity, setEquity] = useState<EquitySeries[]>([]);
@@ -192,7 +203,8 @@ export default function Dashboard() {
     for (const [s, list] of Object.entries(candles)) if (list.length) out[s] = list[list.length - 1].close;
     return out;
   }, [candles]);
-  const toggleOverlay = (name: string) => setOverlays((o) => (o.includes(name) ? o.filter((x) => x !== name) : [...o, name]));
+  const toggleOverlay = (name: string) =>
+    setOverlays((o) => (o.includes(name) ? o.filter((x) => x !== name) : [...o, name].slice(-MAX_OVERLAYS)));
   const afterOrder = () => {
     refreshAccounts();
     loadTrades(tradeAccount).then(setTrades).catch(() => {});
@@ -230,6 +242,17 @@ export default function Dashboard() {
               );
             })}
           </nav>
+          <div className="flex gap-1 rounded-lg border border-zinc-800 p-0.5 text-xs">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`rounded-md px-3 py-1.5 transition ${tab === t.id ? "bg-zinc-800 text-zinc-100" : "text-zinc-400 hover:text-zinc-200"}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
           <div className="ml-auto flex items-center gap-3 text-xs text-zinc-400">
             {config && (
               <span className="rounded border border-zinc-800 px-2 py-0.5">
@@ -247,8 +270,10 @@ export default function Dashboard() {
       <main className="mx-auto max-w-[1600px] space-y-4 px-4 py-4">
         {error && <div className="rounded-lg border border-rose-900 bg-rose-950/40 px-4 py-3 text-sm text-rose-300">{error}</div>}
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="min-w-0 space-y-4 lg:col-span-8">
+        {tab === "live" && (
+          <>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <div className="min-w-0 space-y-4 lg:col-span-8">
             <Card
               title={`${baseAsset(symbol)}/USDT · ${config?.interval ?? ""}`}
               right={
@@ -268,42 +293,54 @@ export default function Dashboard() {
               </div>
             </Card>
             <SignalsPanel strategies={strategies} symbol={symbol} overlays={overlays} onToggle={toggleOverlay} />
-          </div>
+              </div>
 
-          <div className="min-w-0 space-y-4 lg:col-span-4">
-            <SentimentGauge symbol={symbol} value={sentiment[symbol] ?? 0} market={sentiment.MARKET ?? 0} newsCount={newsCount} />
-            <OrderPanel
-              account={demo}
-              symbol={symbol}
-              price={lastPrice}
-              onDone={afterOrder}
-              commissionPct={config?.commission_pct}
-              slippagePct={config?.slippage_pct}
-            />
-            <PortfolioPanel accounts={accounts} accountId={portfolioAccount} onSelect={setPortfolioAccount} prices={livePrices} onChange={afterOrder} />
-          </div>
-        </div>
-
-        <Leaderboard strategies={strategies} report={report} symbol={symbol} />
-
-        <JournalPanel symbol={symbol} strategies={strategies} />
-
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <Card title="Özsermaye Eğrileri (getiri %)" className="lg:col-span-7">
-            <div className="h-[380px] p-1">
-              {equity.length ? (
-                <EquityChart series={equity} />
-              ) : (
-                <p className="p-4 text-sm text-zinc-500">Özsermaye eğrileri her mum kapanışında güncellenir…</p>
-              )}
+              <div className="min-w-0 space-y-4 lg:col-span-4">
+                <SentimentGauge symbol={symbol} value={sentiment[symbol] ?? 0} market={sentiment.MARKET ?? 0} newsCount={newsCount} />
+                <OrderPanel
+                  account={demo}
+                  symbol={symbol}
+                  price={lastPrice}
+                  onDone={afterOrder}
+                  commissionPct={config?.commission_pct}
+                  slippagePct={config?.slippage_pct}
+                />
+                <PortfolioPanel accounts={accounts} accountId={account} onSelect={setAccount} prices={livePrices} onChange={afterOrder} />
+              </div>
             </div>
-          </Card>
-          <div className="min-w-0 lg:col-span-5">
-            <NewsFeed news={news} />
-          </div>
-        </div>
 
-        <TradesTable trades={trades} accounts={accounts} accountId={tradeAccount} onAccount={setTradeAccount} prices={livePrices} />
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <div className="min-w-0 lg:col-span-8">
+                <TradesTable trades={trades} accounts={accounts} accountId={account} allBots={allBotTrades} onAllBots={setAllBotTrades} prices={livePrices} />
+              </div>
+              <div className="min-w-0 lg:col-span-4">
+                <NewsFeed news={news} />
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab === "compare" && (
+          <>
+            <Leaderboard strategies={strategies} />
+            <Card title="Özsermaye Eğrileri (getiri %)">
+              <div className="h-[420px] p-1">
+                {equity.length ? (
+                  <EquityChart series={equity} />
+                ) : (
+                  <p className="p-4 text-sm text-zinc-500">Özsermaye eğrileri her mum kapanışında güncellenir…</p>
+                )}
+              </div>
+            </Card>
+          </>
+        )}
+
+        {tab === "test" && (
+          <>
+            <OfflineReportTable report={report} symbol={symbol} />
+            <JournalPanel symbol={symbol} strategies={strategies} />
+          </>
+        )}
 
         <footer className="pb-6 pt-2 text-center text-[11px] text-zinc-600">
           VekTrade · Fırat Üniversitesi Yazılım Mühendisliği · Yatırım tavsiyesi değildir; tüm işlemler sanal bakiye ile yapılır.
