@@ -116,9 +116,15 @@ async def test_journal_issue_once_on_time_and_late(journal):
         await journal.issue({**_fields(strategy="x"), "lower": 200.0}, now=target_open)
 
     data = await journal.read()
-    lstm = next(i for i in data["items"] if i["strategy"] == "lstm")
-    assert lstm["point"] == 100.2 and lstm["recorded_at_ms"] == target_open + 1_000  # ilk kayıt korundu
+    assert data["items"] == []  # bitmemiş tahminler geçmiş listesine alınmaz
+    g = data["groups"]["lstm"]
+    assert g["pending"] + g["missed"] == 1  # sonuçsuz kayıt sayılır ama listede yok
     assert data["groups"]["lstm"]["on_time_total"] == 1 and data["groups"]["gru"]["late_total"] == 1
+
+    await journal.settle(Candle("BTCUSDT", "1m", target_open, 100, 101, 99, 100.5, 1, closed=True),
+                         now=target_open + STEP)
+    lstm = next(i for i in (await journal.read())["items"] if i["strategy"] == "lstm")
+    assert lstm["point"] == 100.2 and lstm["recorded_at_ms"] == target_open + 1_000  # ilk kayıt korundu
 
 
 async def test_journal_settle_revision_and_scores(journal):

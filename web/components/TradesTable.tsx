@@ -2,7 +2,7 @@ import type { Account, Trade } from "@/lib/api";
 import { baseAsset, colorFor, fmtPrice, fmtQty, fmtUsd, pnlClass } from "@/lib/format";
 import { Card, Dot } from "./ui";
 
-const REASON: Record<string, string> = { manual: "Manuel", stop_loss: "Stop-Loss", take_profit: "Take-Profit" };
+const REASON: Record<string, string> = { manual: "Elle", stop_loss: "Zarar kes", take_profit: "Kâr al" };
 
 export default function TradesTable({
   trades,
@@ -47,7 +47,7 @@ export default function TradesTable({
               <th className="px-3 py-2 text-left font-medium">İşlem</th>
               <th className="px-3 py-2 text-right font-medium">Fiyat</th>
               <th className="px-3 py-2 text-right font-medium">Miktar</th>
-              <th className="px-3 py-2 text-right font-medium">PnL</th>
+              <th className="px-3 py-2 text-right font-medium">Kâr / Zarar</th>
               <th className="px-3 py-2 text-left font-medium">Neden</th>
             </tr>
           </thead>
@@ -71,12 +71,12 @@ export default function TradesTable({
                   </td>
                 )}
                 <td className={`px-3 py-1.5 ${t.side === "BUY" ? "text-emerald-400" : "text-rose-400"}`}>
-                  {t.side} {baseAsset(t.symbol)}
+                  {t.side === "BUY" ? "Alış" : "Satış"} {baseAsset(t.symbol)}
                 </td>
                 <td className="px-3 py-1.5 text-right">{fmtPrice(t.price)}</td>
                 <td className="px-3 py-1.5 text-right">{fmtQty(t.quantity)}</td>
                 <PnlCell t={t} closed={t.side === "BUY" && isClosed(t)} price={prices[t.symbol]} />
-                <td className="px-3 py-1.5 font-sans text-zinc-400">{REASON[t.reason] ?? (t.reason.startsWith("signal:") ? "Model sinyali" : t.reason)}</td>
+                <td className="px-3 py-1.5 font-sans text-zinc-400">{REASON[t.reason] ?? (t.reason.startsWith("signal:") ? "Model önerisi" : t.reason)}</td>
               </tr>
             ))}
           </tbody>
@@ -89,21 +89,21 @@ export default function TradesTable({
 function PnlCell({ t, closed, price }: { t: Trade; closed: boolean; price?: number }) {
   if (t.side === "SELL")
     return (
-      <td className={`px-3 py-1.5 text-right ${pnlClass(t.realized_pnl)}`} title="Gerçekleşen PnL (komisyonlar dahil)">
+      <td className={`px-3 py-1.5 text-right ${pnlClass(t.realized_pnl)}`} title="Bu satıştan elde edilen kâr/zarar (masraflar dahil)">
         {fmtUsd(t.realized_pnl, true)}
       </td>
     );
   if (closed)
     return (
-      <td className="px-3 py-1.5 text-right font-sans text-zinc-500" title="Pozisyon kapandı; gerçekleşen PnL satış satırında">
-        kapandı
+      <td className="px-3 py-1.5 text-right font-sans text-zinc-500" title="Bu alım satıldı; kâr/zarar satış satırında">
+        satıldı
       </td>
     );
   if (price == null) return <td className="px-3 py-1.5 text-right text-zinc-600">—</td>;
   const pnl = (price - t.price) * t.quantity - t.fee;
   return (
-    <td className={`px-3 py-1.5 text-right ${pnlClass(pnl)}`} title="Açık pozisyon: güncel fiyata göre anlık PnL (alış komisyonu dahil)">
-      {fmtUsd(pnl, true)} <span className="font-sans text-[10px] text-zinc-500">açık</span>
+    <td className={`px-3 py-1.5 text-right ${pnlClass(pnl)}`} title="Henüz satılmadı: güncel fiyata göre anlık kâr/zarar">
+      {fmtUsd(pnl, true)} <span className="font-sans text-[10px] text-zinc-500">elde</span>
     </td>
   );
 }

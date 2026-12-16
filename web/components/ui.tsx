@@ -21,7 +21,8 @@ export function SignalBadge({ signal }: { signal?: string }) {
       : signal === "SELL"
         ? "bg-rose-500/15 text-rose-400 ring-rose-500/30"
         : "bg-zinc-500/15 text-zinc-400 ring-zinc-500/30";
-  return <span className={`inline-flex rounded px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${cls}`}>{signal ?? "—"}</span>;
+  const text = signal === "BUY" ? "AL" : signal === "SELL" ? "SAT" : signal === "HOLD" ? "BEKLE" : "—";
+  return <span className={`inline-flex rounded px-1.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${cls}`}>{text}</span>;
 }
 
 export function Stat({ label, value, className = "" }: { label: string; value: ReactNode; className?: string }) {

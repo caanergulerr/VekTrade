@@ -75,7 +75,7 @@ export default function PortfolioPanel({
           <div>
             <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-zinc-500">
               {!isUser && <Dot color={colorFor(account.strategy)} />}
-              Toplam özsermaye
+              Hesabın toplam değeri
             </div>
             <div className="font-mono text-2xl">{fmtUsd(account.total_equity_usdt)}</div>
           </div>
@@ -87,26 +87,26 @@ export default function PortfolioPanel({
         </div>
 
         <div className="rounded-lg border border-zinc-800 bg-zinc-950/50 p-3">
-          <div className="text-[11px] uppercase tracking-wide text-zinc-500">Toplam PnL</div>
+          <div className="text-[11px] uppercase tracking-wide text-zinc-500">Toplam kâr / zarar</div>
           <div className={`font-mono text-xl ${pnlClass(account.total_pnl)}`}>
             {fmtUsd(account.total_pnl, true)} <span className="text-sm">({fmtPct(account.return_pct)})</span>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-3">
-            <Stat label="Gerçekleşen" value={fmtUsd(account.realized_pnl, true)} className={pnlClass(account.realized_pnl)} />
-            <Stat label="Açık pozisyon" value={fmtUsd(account.unrealized_pnl, true)} className={pnlClass(account.unrealized_pnl)} />
+            <Stat label="Satılanlardan" value={fmtUsd(account.realized_pnl, true)} className={pnlClass(account.realized_pnl)} />
+            <Stat label="Eldekilerden" value={fmtUsd(account.unrealized_pnl, true)} className={pnlClass(account.unrealized_pnl)} />
           </div>
         </div>
 
         <div className="grid grid-cols-3 gap-3">
           <Stat label="Nakit" value={fmtUsd(account.cash_usdt)} />
-          <Stat label="İşlem" value={account.trades_count} />
-          <Stat label="Komisyon" value={fmtUsd(account.performance?.total_fees ?? 0)} className="text-zinc-400" />
+          <Stat label="İşlem sayısı" value={account.trades_count} />
+          <Stat label="Ödenen masraf" value={fmtUsd(account.performance?.total_fees ?? 0)} className="text-zinc-400" />
         </div>
-        {account.halted && <p className="text-xs text-rose-400">Max drawdown aşıldı: bot yeni pozisyon açmıyor.</p>}
+        {account.halted && <p className="text-xs text-rose-400">Bu bot çok zarar ettiği için yeni alım yapmayı durdurdu.</p>}
 
         <div className="space-y-2">
-          <div className="text-[11px] uppercase tracking-wide text-zinc-500">Açık pozisyonlar</div>
-          {account.positions.length === 0 && <p className="text-xs text-zinc-500">Açık pozisyon yok</p>}
+          <div className="text-[11px] uppercase tracking-wide text-zinc-500">Elimdeki coinler</div>
+          {account.positions.length === 0 && <p className="text-xs text-zinc-500">Elde coin yok</p>}
           {account.positions.map((p) => (
             <div key={p.symbol} className="rounded-lg border border-zinc-800 bg-zinc-950/50 p-2.5 text-xs">
               <div className="flex justify-between gap-2">
@@ -131,7 +131,7 @@ export default function PortfolioPanel({
 
         {account.open_orders.length > 0 && (
           <div className="space-y-1.5">
-            <div className="text-[11px] uppercase tracking-wide text-zinc-500">Açık emirler</div>
+            <div className="text-[11px] uppercase tracking-wide text-zinc-500">Bekleyen emirler</div>
             {account.open_orders.map((o) => (
               <div key={o.id} className="flex items-center justify-between text-xs">
                 <span className={o.side === "BUY" ? "text-emerald-400" : "text-rose-400"}>

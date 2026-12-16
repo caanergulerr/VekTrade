@@ -176,6 +176,7 @@ class ForecastJournal:
                 item["interval_hit"] = item["lower"] <= actual <= item["upper"]
             items.append(item)
 
+        now = now_ms()
         groups: dict[str, dict[str, Any]] = {}
         for name in dict.fromkeys(i["strategy"] for i in items):
             mine = [i for i in items if i["strategy"] == name]
@@ -183,13 +184,19 @@ class ForecastJournal:
             groups[name] = {
                 "on_time": scores([i for i in clean if i["mode"] == "on_time"]),
                 "late": scores([i for i in clean if i["mode"] == "late"]),
-                "total": len(mine), "pending": sum(i["actual_close"] is None for i in mine),
+                "total": len(mine),
+                # sonucu henüz beklenen (hedef mum açık) tahminler
+                "pending": sum(i["actual_close"] is None and i["target_close_time"] > now for i in mine),
+                # hedef mum kapandı ama sonuç yok (ör. sunucu o sırada kapalıydı) → skora girmez
+                "missed": sum(i["actual_close"] is None and i["target_close_time"] <= now for i in mine),
                 "on_time_total": sum(i["mode"] == "on_time" for i in mine),
                 "late_total": sum(i["mode"] == "late" for i in mine),
                 "revision_alerts": sum(i["has_revision"] for i in mine),
             }
+        # Geçmiş listesi yalnızca sonuçlanmış tahminleri içerir; bitmemişler listeye alınmaz
+        settled = [i for i in items if i["actual_close"] is not None]
         return {"protocol": JOURNAL_PROTOCOL, "total": len(items), "integrity_errors": corrupted,
-                "groups": groups, "items": items[:limit]}
+                "groups": groups, "items": settled[:limit]}
 
 
 def scores(items: list[dict[str, Any]]) -> dict[str, Any]:

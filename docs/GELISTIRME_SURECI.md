@@ -339,10 +339,10 @@ finans. projesindeki *forecast ledger* protokolünün canlı mumlara uyarlaması
 - [ ] "Sıfırla" → bakiye 10.000'e dönüyor
 - [ ] Yeni haber geldiğinde haber akışına ekleniyor ve duygu barometresi güncelleniyor
 - [ ] Backend kapatılıp açıldığında bakiye ve pozisyonlar korunuyor
-- [ ] Üç sekme (Canlı İşlem / Model Karşılaştırma / Test & Doğrulama) arasında geçiş çalışıyor
+- [ ] Üç sekme (Canlı İşlem / Model Yarışı / Tahmin İsabeti) arasında geçiş çalışıyor
 - [ ] Grafikte aynı anda en fazla 2 tahmin çizgisi var; 3.'sü seçilince en eskisi kapanıyor
 - [ ] Portföyde seçilen hesap işlem geçmişinde de görünüyor; "tüm botlar" kutusu bot işlemlerini birleştiriyor
-- [ ] Test & Doğrulama'da walk-forward tablosu ve tahmin günlüğü (zamanında kayıtlar, CSV) görünüyor
+- [ ] Tahmin İsabeti'nde "Geçmiş Veride Sınav" ve "Canlı Tahmin Karnesi" görünüyor; karnede yalnızca sonuçlanmış tahminler listeleniyor
 
 ---
 

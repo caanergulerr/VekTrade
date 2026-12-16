@@ -36,8 +36,8 @@ const MAX_CANDLES = 600;
 const MAX_OVERLAYS = 2; // üst üste binen çizgiler okunmuyor
 const TABS = [
   { id: "live", label: "Canlı İşlem" },
-  { id: "compare", label: "Model Karşılaştırma" },
-  { id: "test", label: "Test & Doğrulama" },
+  { id: "compare", label: "Model Yarışı" },
+  { id: "test", label: "Tahmin İsabeti" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -256,7 +256,7 @@ export default function Dashboard() {
           <div className="ml-auto flex items-center gap-3 text-xs text-zinc-400">
             {config && (
               <span className="rounded border border-zinc-800 px-2 py-0.5">
-                {config.market_source === "simulated" ? "Simülasyon verisi" : "Binance canlı"} · {config.interval}
+                {config.market_source === "simulated" ? "Deneme verisi" : "Canlı Binance verisi"} · {({ "1m": "dakikalık", "5m": "5 dakikalık", "15m": "15 dakikalık", "1h": "saatlik", "4h": "4 saatlik", "1d": "günlük" } as Record<string, string>)[config.interval] ?? config.interval}
               </span>
             )}
             <span className="flex items-center gap-1.5">
@@ -278,11 +278,11 @@ export default function Dashboard() {
               title={`${baseAsset(symbol)}/USDT · ${config?.interval ?? ""}`}
               right={
                 <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-400">
-                  {overlays.length === 0 && <span>Tahmin çizgisi için aşağıdan model seçin</span>}
+                  {overlays.length === 0 && <span>Tahmin çizgisi için aşağıdan bir model seçin</span>}
                   {overlays.map((o) => (
                     <span key={o} className="flex items-center gap-1">
                       <span className="inline-block h-0.5 w-4 border-t-2 border-dashed" style={{ borderColor: colorFor(o) }} />
-                      {o} tahmini
+                      {strategies.find((s) => s.name === o)?.display_name ?? o}
                     </span>
                   ))}
                 </div>
@@ -323,12 +323,12 @@ export default function Dashboard() {
         {tab === "compare" && (
           <>
             <Leaderboard strategies={strategies} />
-            <Card title="Özsermaye Eğrileri (getiri %)">
+            <Card title="Hesap Değerinin Zamanla Değişimi (%)">
               <div className="h-[420px] p-1">
                 {equity.length ? (
                   <EquityChart series={equity} />
                 ) : (
-                  <p className="p-4 text-sm text-zinc-500">Özsermaye eğrileri her mum kapanışında güncellenir…</p>
+                  <p className="p-4 text-sm text-zinc-500">Grafik her dakika güncellenir…</p>
                 )}
               </div>
             </Card>

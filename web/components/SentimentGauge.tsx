@@ -1,11 +1,11 @@
 import { Card } from "./ui";
 
 function label(v: number) {
-  if (v <= -0.5) return { text: "Çok Negatif", cls: "text-rose-400" };
-  if (v <= -0.15) return { text: "Negatif", cls: "text-rose-300" };
+  if (v <= -0.5) return { text: "Çok olumsuz", cls: "text-rose-400" };
+  if (v <= -0.15) return { text: "Olumsuz", cls: "text-rose-300" };
   if (v < 0.15) return { text: "Nötr", cls: "text-zinc-300" };
-  if (v < 0.5) return { text: "Pozitif", cls: "text-emerald-300" };
-  return { text: "Çok Pozitif", cls: "text-emerald-400" };
+  if (v < 0.5) return { text: "Olumlu", cls: "text-emerald-300" };
+  return { text: "Çok olumlu", cls: "text-emerald-400" };
 }
 
 /** -1..1 duygu skorunu yarım daire barometre olarak çizer. */
@@ -18,8 +18,8 @@ export default function SentimentGauge({ symbol, value, market, newsCount }: { s
   const ny = cy - r * 0.85 * Math.sin(rad);
   const l = label(v);
   return (
-    <Card title="Duygu Barometresi" right={<span className="text-[11px] text-zinc-500">RoBERTa · {newsCount} haber</span>}>
-      <div className="flex items-center gap-4 px-4 py-3">
+    <Card title="Haberlerin Havası" right={<span className="text-[11px] text-zinc-500">son {newsCount} haber</span>}>
+      <div className="flex items-center gap-4 px-4 py-3" title={`Yapay zekâ (RoBERTa) haber başlıklarını okuyup −1 (olumsuz) ile +1 (olumlu) arasında puanlar. Skor: ${v.toFixed(2)}`}>
         <svg viewBox="0 0 200 110" className="w-40 shrink-0" role="img" aria-label={`Duygu skoru ${v.toFixed(2)}`}>
           <defs>
             <linearGradient id="sg" x1="0" x2="1">
@@ -33,11 +33,10 @@ export default function SentimentGauge({ symbol, value, market, newsCount }: { s
           <circle cx={cx} cy={cy} r="5" fill="#fafafa" />
         </svg>
         <div className="min-w-0">
-          <div className="text-[11px] uppercase tracking-wide text-zinc-500">{symbol}</div>
-          <div className={`font-mono text-2xl ${l.cls}`}>{v >= 0 ? "+" : ""}{v.toFixed(3)}</div>
-          <div className={`text-sm ${l.cls}`}>{l.text}</div>
+          <div className="text-[11px] uppercase tracking-wide text-zinc-500">{symbol.replace(/USDT$/, "")} haberleri</div>
+          <div className={`text-2xl font-semibold ${l.cls}`}>{l.text}</div>
           <div className="mt-1 text-xs text-zinc-500">
-            Piyasa geneli: <span className="font-mono text-zinc-300">{market >= 0 ? "+" : ""}{(market || 0).toFixed(3)}</span>
+            Genel piyasa: <span className={label(market || 0).cls}>{label(market || 0).text}</span>
           </div>
         </div>
       </div>

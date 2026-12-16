@@ -119,25 +119,31 @@ RSS haberleri ───┼─► Event Bus (bellek içi | Redis Streams)
 
 ## 5. Arayüz (sadeleştirilmiş hali)
 
-Tek sayfadaki 11 panel, sunumdaki konulara karşılık gelen **3 sekmeye** ayrıldı:
+Arayüz teknik terim içermeyecek şekilde sadeleştirildi ve sunumdaki konulara karşılık gelen **3 sekmeye** ayrıldı:
 
 | Sekme | İçerik | Sunumda anlatılacak |
 |---|---|---|
-| **Canlı İşlem** | Fiyat grafiği (en fazla 2 tahmin çizgisi), model sinyalleri, duygu barometresi, emir paneli, portföy, işlem geçmişi, haber akışı (ilk 5) | Veri akışı, duygu analizi, paper trading |
-| **Model Karşılaştırma** | Canlı işlem performansı (6 sütun: getiri, PnL, Sharpe, max DD, işlem), özsermaye eğrileri | Strategy deseni: aynı arayüzde 4 model yarışıyor |
-| **Test & Doğrulama** | Offline walk-forward tablosu (Brier, RMSE, yön, bant, SEÇİLDİ), değişmez tahmin günlüğü | Bilimsel değerlendirme, test protokolü |
+| **Canlı İşlem** | Fiyat grafiği (en fazla 2 tahmin çizgisi), modellerin önerisi (AL / SAT / BEKLE), haberlerin havası (olumlu / olumsuz), al-sat paneli, portföy, işlem geçmişi, haberler | Veri akışı, duygu analizi, sanal işlem |
+| **Model Yarışı** | "Hangi model daha çok kazandı?" sıralaması (kazanç, kâr/zarar, en büyük düşüş, işlem sayısı), hesap değeri grafiği | Strategy deseni: aynı arayüzde 4 model yarışıyor |
+| **Tahmin İsabeti** | Geçmiş veride sınav ve canlı tahmin karnesi: yönü doğru bilme, ortalama fark ($), "basit tahminden iyi mi?" | Test protokolü ve dürüst değerlendirme |
 
 Yapılan sadeleştirmeler:
-- **Karşılaştırma tablosu 12 sütundan 6'ya indi.** Tahmin metrikleri "Test & Doğrulama"ya taşındı. PnL ayrıntısı ve kazanma oranı tooltip'te.
-- **Tekrarlayan metrikler kaldırıldı.** Bellek içi "canlı doğruluk" sayacı (`LiveAccuracy`), kalıcı tahmin günlüğüyle aynı işi yaptığı için backend'den de silindi.
+- **Terimler sade Türkçe oldu:**
+  - PnL → "Kâr / Zarar"; Stop-Loss / Take-Profit → "Zarar kes / Kâr al";
+  - BUY / SELL / HOLD → "AL / SAT / BEKLE"; duygu skoru → "Olumlu / Olumsuz";
+  - Brier, RMSE, bant gibi metrikler arka planda hesaplanıyor; ekranda "yönü doğru bilme", "ortalama fark" ve "basit tahminden iyi mi?" görünüyor.
+- **Al-sat paneli:** limit emir ve zarar kes / kâr al "Gelişmiş" bölümünde gizli. Masraf ayrıntısı tooltip'te.
+- **Model yarışı tablosu 12 sütundan 5'e indi.** Yanıltıcı görünen Sharpe kaldırıldı (backend'de hâlâ hesaplanıyor).
+- **Tekrarlayan metrikler kaldırıldı:** bellek içi "canlı doğruluk" sayacı (`LiveAccuracy`), kalıcı tahmin günlüğüyle aynı işi yaptığı için backend'den de silindi.
 - **Tek hesap seçimi:** portföy ve işlem geçmişi aynı hesabı gösterir; "tüm botlar" bir onay kutusu.
-- **Haber akışı** ilk 5 haberi gösterir ("tümü" ile açılır). **Tahmin günlüğündeki son kayıtlar** açılır bölümde, SHA-256 özeti tooltip'te.
+- **Haber akışı** ilk 5 haberi gösterir. **Karnedeki son tahminler** açılır bölümde ve yalnızca sonucu belli olanları içerir.
+- **Eski tahminler otomatik temizlenir:** grafik tahminleri son 500 mumla sınırlı. Kilitli tahmin günlüğüne dokunulmaz.
 
 ---
 
 ## 6. Olası sorular ve kısa cevaplar
 
 - **"Modeliniz makaledeki sonucu tekrarlıyor mu?"** — 1 dakikalık veride hayır; tüm modeller referansa çok yakın. Protokolümüz bunu dürüstçe gösterecek şekilde tasarlandı. Makale ölçeği için `--interval 1d` ile tekrar eğitilebilir.
-- **"Sharpe neden bu kadar negatif?"** — Sharpe 1 dakikalık getirilerden yıllıklandırılıyor (yılda ~525.600 periyot). Küçük ortalama kayıplar bile çok büyük negatif değerlere dönüşüyor. Karşılaştırmada modellerin sırası anlamlı, mutlak değeri değil.
+- **"Sharpe oranını neden göstermiyorsunuz?"** — Backend'de hesaplanıyor (`/api/strategies`). 1 dakikalık getirilerden yıllıklandırıldığı için (yılda ~525.600 periyot) küçük kayıplar bile −60 gibi yanıltıcı değerlere dönüşüyor. Bu yüzden arayüzde "en büyük düşüş"ü tercih ettik.
 - **"Yeni bir model eklemek ne kadar sürer?"** — `BaseForecastingStrategy`'den türeyen bir sınıf (derin modelse yalnızca `build_model()`) ve `registry.py`'ye bir satır. API, botlar, günlük ve arayüz otomatik olarak yeni modeli içerir.
 - **"Test setine bakıp ayar değiştirmediğinizi nasıl biliyoruz?"** — Son test sürüm başına bir kez açılır. Sonuç, kod ve ayar özetleriyle birlikte `reports/final_test_locks.json`'a mühürlenir ve bu dosya git'te paylaşılır.

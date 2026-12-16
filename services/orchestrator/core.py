@@ -78,6 +78,7 @@ class TradingCore:
         await self._backfill()
         await self._load_news()
         self._init_strategies()
+        await self.prune_predictions()
         if self.journal is not None:
             res = await self.journal.settle_from_db(self.s.interval)
             log.info("Tahmin günlüğü başlangıç sonuçlandırması: %s", res)
@@ -187,6 +188,19 @@ class TradingCore:
                     log.exception("Eğitim başarısız %s/%s", name, sym)
                     await self._set_status(name, sym, f"error: {exc}")
 
+    async def prune_predictions(self) -> int:
+        """Grafik tahminlerini (predictions tablosu) son `history_limit` mumla sınırlar; daha eskiler
+        (ör. haftalar önceki oturumdan kalanlar) silinir. Değişmez tahmin günlüğüne dokunulmaz."""
+        from sqlalchemy import delete
+
+        cutoff = int(time.time() * 1000) - self.s.history_limit * self.s.interval_seconds * 1000
+        async with self.db.session() as s:
+            n = (await s.execute(delete(PredictionRow).where(PredictionRow.open_time < cutoff))).rowcount
+            await s.commit()
+        if n:
+            log.info("%d eski grafik tahmini silindi", n)
+        return n
+
     def _refresh_model_hash(self, name: str, sym: str) -> None:
         strat = self.strategies[name][sym]
         h = file_digest(checkpoint_path(self.s.checkpoint_dir, name, sym, self.s.interval)) \
@@ -239,6 +253,7 @@ class TradingCore:
                 log.exception("Tahmin günlüğü sonuçlandırılamadı")
         await self.run_strategies(c.symbol)
         if c.symbol == self.s.symbols[0]:
+            await self.prune_predictions()
             await self.trading.snapshot_equity(c.open_time + self.s.interval_seconds * 1000)
             await self.broadcast({"type": "portfolios", "data": self.portfolios()})
 

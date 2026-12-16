@@ -14,7 +14,7 @@ export default function SignalsPanel({
   onToggle: (name: string) => void;
 }) {
   return (
-    <Card title={`Model Sinyalleri · ${symbol}`} right={<span className="text-[11px] text-zinc-500">tıkla: grafikte göster</span>}>
+    <Card title={`Modellerin Önerisi · ${symbol.replace(/USDT$/, "")}`} right={<span className="text-[11px] text-zinc-500">tıkla: tahmini grafikte gör</span>}>
       <div className="grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 xl:grid-cols-4">
         {strategies.map((s) => {
           const p = s.latest[symbol];
@@ -35,9 +35,9 @@ export default function SignalsPanel({
               </div>
               {p ? (
                 <div className="mt-2 grid grid-cols-2 gap-x-2 font-mono text-xs text-zinc-400">
-                  <span>Tahmin</span>
+                  <span>Sonraki fiyat</span>
                   <span className="text-right text-zinc-200">{fmtPrice(p.predicted_price)}</span>
-                  <span>Beklenen</span>
+                  <span>Değişim</span>
                   <span className={`text-right ${p.predicted_return > 0 ? "text-emerald-400" : p.predicted_return < 0 ? "text-rose-400" : ""}`}>
                     {fmtPct(p.predicted_return * 100, 3)}
                   </span>
@@ -46,7 +46,7 @@ export default function SignalsPanel({
                 </div>
               ) : (
                 <p className="mt-2 text-xs text-zinc-500">
-                  {status === "training" ? "Model eğitiliyor…" : status.startsWith("error") ? status : "Mum kapanışı bekleniyor…"}
+                  {status === "training" ? "Model eğitiliyor…" : status.startsWith("error") ? status : "Sıradaki tahmin bekleniyor…"}
                 </p>
               )}
             </button>

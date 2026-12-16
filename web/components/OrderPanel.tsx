@@ -13,6 +13,7 @@ export default function OrderPanel({ account, symbol, price, onDone, commissionP
   const [sl, setSl] = useState("");
   const [tp, setTp] = useState("");
   const [busy, setBusy] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const held = account?.holdings[symbol] ?? 0;
@@ -39,7 +40,7 @@ export default function OrderPanel({ account, symbol, price, onDone, commissionP
         ...(side === "BUY" && type === "MARKET" && Number(sl) > 0 ? { stop_loss: Number(sl) } : {}),
         ...(side === "BUY" && type === "MARKET" && Number(tp) > 0 ? { take_profit: Number(tp) } : {}),
       });
-      setMsg({ ok: true, text: type === "MARKET" ? "Emir gerçekleşti" : "Limit emir defterde" });
+      setMsg({ ok: true, text: type === "MARKET" ? "İşlem gerçekleşti" : "Emir bekliyor; fiyat gelince gerçekleşecek" });
       setQty("");
       onDone();
     } catch (e) {
@@ -52,7 +53,7 @@ export default function OrderPanel({ account, symbol, price, onDone, commissionP
   const input = "w-full rounded-md border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 font-mono text-sm outline-none focus:border-zinc-500";
 
   return (
-    <Card title="Emir Paneli" right={<span className="text-[11px] text-zinc-500">{account?.name ?? "—"}</span>}>
+    <Card title="Al / Sat" right={<span className="text-[11px] text-zinc-500">sanal para</span>}>
       <div className="space-y-3 p-4">
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-950 p-1">
           {(["BUY", "SELL"] as const).map((s) => (
@@ -65,22 +66,18 @@ export default function OrderPanel({ account, symbol, price, onDone, commissionP
             </button>
           ))}
         </div>
-        <div className="flex gap-3 text-xs">
-          {(["MARKET", "LIMIT"] as const).map((t) => (
-            <button key={t} onClick={() => setType(t)} className={type === t ? "font-semibold text-zinc-100" : "text-zinc-500 hover:text-zinc-300"}>
-              {t === "MARKET" ? "Piyasa" : "Limit"}
-            </button>
-          ))}
-          <span className="ml-auto font-mono text-zinc-400">{fmtPrice(price)}</span>
+        <div className="flex justify-between text-xs text-zinc-500">
+          <span>Güncel fiyat</span>
+          <span className="font-mono text-zinc-300">{fmtPrice(price)}</span>
         </div>
         {type === "LIMIT" && (
           <label className="block text-xs text-zinc-400">
-            Limit fiyat (USDT)
+            Hangi fiyattan? (USDT)
             <input className={input} inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder={fmtPrice(price)} />
           </label>
         )}
         <label className="block text-xs text-zinc-400">
-          Miktar ({baseAsset(symbol)})
+          Kaç {baseAsset(symbol)}?
           <input className={input} inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="0.00" />
         </label>
         <div className="grid grid-cols-4 gap-1">
@@ -90,22 +87,33 @@ export default function OrderPanel({ account, symbol, price, onDone, commissionP
             </button>
           ))}
         </div>
-        {side === "BUY" && type === "MARKET" && (
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block text-xs text-zinc-400">
-              Stop-Loss
-              <input className={input} inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="opsiyonel" />
+        <button onClick={() => setAdvanced((v) => !v)} className="text-[11px] text-zinc-500 hover:text-zinc-300">
+          {advanced ? "▾" : "▸"} Gelişmiş: belirli fiyattan emir, otomatik zarar kes / kâr al
+        </button>
+        {advanced && (
+          <div className="space-y-2 rounded-lg border border-zinc-800 p-2.5">
+            <label className="flex items-center gap-2 text-xs text-zinc-400">
+              <input type="checkbox" checked={type === "LIMIT"} onChange={(e) => setType(e.target.checked ? "LIMIT" : "MARKET")} className="accent-emerald-500" />
+              Fiyat istediğim seviyeye gelince işlem yap
             </label>
-            <label className="block text-xs text-zinc-400">
-              Take-Profit
-              <input className={input} inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="opsiyonel" />
-            </label>
+            {side === "BUY" && type === "MARKET" && (
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block text-xs text-zinc-400" title="Fiyat bu seviyeye düşerse otomatik satılır (Stop-Loss)">
+                  Zarar kes fiyatı
+                  <input className={input} inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="boş bırakılabilir" />
+                </label>
+                <label className="block text-xs text-zinc-400" title="Fiyat bu seviyeye çıkarsa otomatik satılır (Take-Profit)">
+                  Kâr al fiyatı
+                  <input className={input} inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="boş bırakılabilir" />
+                </label>
+              </div>
+            )}
           </div>
         )}
         <div className="flex justify-between text-xs text-zinc-500">
           <span>Tutar ≈ <span className="font-mono text-zinc-300">{fmtUsd(Number.isFinite(notional) ? notional : 0)}</span></span>
           <span>
-            {side === "BUY" ? <>Kullanılabilir: <span className="font-mono text-zinc-300">{fmtUsd(account?.available_cash_usdt)}</span></> : <>Elde: <span className="font-mono text-zinc-300">{held.toPrecision(6)}</span></>}
+            {side === "BUY" ? <>Bakiye: <span className="font-mono text-zinc-300">{fmtUsd(account?.available_cash_usdt)}</span></> : <>Elindeki: <span className="font-mono text-zinc-300">{held.toPrecision(6)}</span></>}
           </span>
         </div>
         <button
@@ -116,7 +124,9 @@ export default function OrderPanel({ account, symbol, price, onDone, commissionP
           {busy ? "Gönderiliyor…" : `${side === "BUY" ? "Al" : "Sat"} ${baseAsset(symbol)}`}
         </button>
         {msg && <p className={`text-xs ${msg.ok ? "text-emerald-400" : "text-rose-400"}`}>{msg.text}</p>}
-        <p className="text-[11px] leading-snug text-zinc-500">Komisyon %{(commissionPct * 100).toFixed(2)} · slipaj %{(slippagePct * 100).toFixed(3)} simüle edilir. Sanal bakiye ile işlem yapılır.</p>
+        <p className="text-[11px] leading-snug text-zinc-500" title={`Komisyon %${(commissionPct * 100).toFixed(2)}, fiyat kayması %${(slippagePct * 100).toFixed(3)} gerçek borsadaki gibi hesaba katılır.`}>
+          Gerçek para kullanılmaz. Borsa masrafları gerçekteki gibi düşülür.
+        </p>
       </div>
     </Card>
   );
